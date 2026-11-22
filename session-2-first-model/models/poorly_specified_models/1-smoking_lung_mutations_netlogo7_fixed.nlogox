@@ -1,0 +1,256 @@
+<?xml version="1.0" encoding="utf-8"?>
+<model version="NetLogo 7.0.3" snapToGrid="true">
+<code><![CDATA[
+extensions []
+
+breed [smoke-particles smoke-particle]
+
+patches-own [
+  dna-damage
+  mutations
+  cancerous?
+]
+
+smoke-particles-own [
+  age
+]
+
+globals [
+  ;; Model parameters are explicit globals for NetLogo 7 compatibility.
+  smoke-intensity
+  smoke-damage
+  dna-repair-rate
+  mutation-probability
+  cancer-threshold
+  smoke-persistence
+
+  ;; Summary measures
+  total-mutations
+  cancerous-cells
+  mean-mutations
+  cumulative-smoke-exposure
+]
+
+to setup
+  clear-all
+
+  ;; Default parameter values. These can also be changed with the
+  ;; low-exposure, medium-exposure and high-exposure buttons.
+  set smoke-intensity 8
+  set smoke-damage 0.6
+  set dna-repair-rate 0.12
+  set mutation-probability 0.05
+  set cancer-threshold 6
+  set smoke-persistence 35
+
+  initialise-cells
+  update-summary
+  reset-ticks
+end
+
+to initialise-cells
+  ask patches [
+    set dna-damage 0
+    set mutations 0
+    set cancerous? false
+    recolor-cell
+  ]
+
+  set total-mutations 0
+  set cancerous-cells 0
+  set mean-mutations 0
+  set cumulative-smoke-exposure 0
+end
+
+to go
+  create-smoke
+  move-smoke-and-damage-cells
+  repair-dna
+  convert-damage-to-mutations
+  update-cancer-state
+  update-summary
+  tick
+end
+
+to create-smoke
+  create-smoke-particles smoke-intensity [
+    setxy random-xcor min-pycor
+    set heading 0
+    set age 0
+    set color gray
+    set size 0.55
+  ]
+  set cumulative-smoke-exposure cumulative-smoke-exposure + smoke-intensity
+end
+
+to move-smoke-and-damage-cells
+  ask smoke-particles [
+    rt (random-float 40 - random-float 40)
+
+    ifelse can-move? 0.7 [
+      fd 0.7
+      set age age + 1
+      ask patch-here [
+        set dna-damage dna-damage + smoke-damage
+      ]
+      if age >= smoke-persistence [ die ]
+    ] [
+      die
+    ]
+  ]
+end
+
+to repair-dna
+  ask patches with [dna-damage > 0] [
+    set dna-damage max (list 0 (dna-damage * (1 - dna-repair-rate)))
+  ]
+end
+
+to convert-damage-to-mutations
+  ask patches with [dna-damage > 0] [
+    let mutation-chance min (list 1 (mutation-probability * dna-damage))
+    if random-float 1 < mutation-chance [
+      set mutations mutations + 1
+      set dna-damage dna-damage * 0.5
+    ]
+  ]
+end
+
+to update-cancer-state
+  ask patches [
+    set cancerous? (mutations >= cancer-threshold)
+    recolor-cell
+  ]
+end
+
+to recolor-cell
+  ifelse cancerous? [
+    set pcolor red
+  ] [
+    ifelse mutations = 0 [
+      set pcolor green + 2
+    ] [
+      set pcolor scale-color orange mutations cancer-threshold 0
+    ]
+  ]
+end
+
+to update-summary
+  set total-mutations sum [mutations] of patches
+  set cancerous-cells count patches with [cancerous?]
+  set mean-mutations mean [mutations] of patches
+end
+
+;; Exposure presets. Run setup first, then choose a preset if desired.
+to low-exposure
+  set smoke-intensity 3
+  set smoke-damage 0.35
+  set dna-repair-rate 0.18
+  set mutation-probability 0.03
+end
+
+to medium-exposure
+  set smoke-intensity 8
+  set smoke-damage 0.6
+  set dna-repair-rate 0.12
+  set mutation-probability 0.05
+end
+
+to high-exposure
+  set smoke-intensity 18
+  set smoke-damage 1.0
+  set dna-repair-rate 0.08
+  set mutation-probability 0.08
+end
+]]></code>
+
+<widgets>
+  <view x="300" wrappingAllowedX="false" y="15" frameRate="30.0" minPycor="-16" height="430" showTickCounter="true" patchSize="12.0" fontSize="10" wrappingAllowedY="false" width="430" tickCounterLabel="ticks" maxPycor="16" updateMode="1" maxPxcor="16" minPxcor="-16"></view>
+
+  <button x="15" y="15" height="40" disableUntilTicks="false" forever="false" kind="Observer" width="115">setup</button>
+  <button x="145" y="15" height="40" disableUntilTicks="true" forever="true" kind="Observer" width="115">go</button>
+
+  <button x="15" y="75" height="40" disableUntilTicks="false" forever="false" kind="Observer" width="115">low-exposure</button>
+  <button x="145" y="75" height="40" disableUntilTicks="false" forever="false" kind="Observer" width="115">medium-exposure</button>
+  <button x="15" y="125" height="40" disableUntilTicks="false" forever="false" kind="Observer" width="115">high-exposure</button>
+
+  <monitor x="15" precision="0" y="200" height="55" fontSize="11" width="115" display="Smoke intensity">smoke-intensity</monitor>
+  <monitor x="145" precision="2" y="200" height="55" fontSize="11" width="115" display="Smoke damage">smoke-damage</monitor>
+  <monitor x="15" precision="2" y="265" height="55" fontSize="11" width="115" display="Repair rate">dna-repair-rate</monitor>
+  <monitor x="145" precision="2" y="265" height="55" fontSize="11" width="115" display="Mutation prob.">mutation-probability</monitor>
+  <monitor x="15" precision="0" y="330" height="55" fontSize="11" width="115" display="Total mutations">total-mutations</monitor>
+  <monitor x="145" precision="0" y="330" height="55" fontSize="11" width="115" display="Cancer-like cells">cancerous-cells</monitor>
+  <monitor x="15" precision="2" y="395" height="55" fontSize="11" width="115" display="Mean mutations">mean-mutations</monitor>
+  <monitor x="145" precision="0" y="395" height="55" fontSize="11" width="115" display="Smoke exposure">cumulative-smoke-exposure</monitor>
+
+  <note x="300" y="455" backgroundDark="0" fontSize="11" width="430" markdown="false" height="90" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Green = no mutations; orange = mutated; red = cancer-like threshold reached. Gray turtles represent smoke particles. Click setup, optionally choose an exposure preset, then click go.</note>
+</widgets>
+
+<info><![CDATA[
+## WHAT IS IT?
+
+A simplified agent-based model showing how repeated cigarette-smoke exposure can cause DNA damage and permanent mutations in lung epithelial cells.
+
+## HOW IT WORKS
+
+Each patch represents a lung epithelial cell. Gray turtle agents represent smoke particles. When smoke passes through a cell it adds DNA damage. Each tick, some DNA damage is repaired. Remaining damage has a chance of becoming a permanent mutation.
+
+A cell becomes "cancer-like" when it reaches the mutation threshold. This is a conceptual threshold rather than a clinical prediction.
+
+Cell colours:
+- Green: no permanent mutations
+- Orange: one or more mutations
+- Red: cancer-like mutation threshold reached
+
+## HOW TO USE IT
+
+1. Click `setup`.
+2. Optionally click `low-exposure`, `medium-exposure`, or `high-exposure`.
+3. Click `go` to run the model.
+4. Watch the cells and monitors change over time.
+
+The parameter variables are defined explicitly in `globals`, rather than being created by sliders. This avoids the "Nothing named SMOKE-INTENSITY has been defined" compilation problem in NetLogo 7.
+
+## DEFAULT PARAMETERS
+
+- smoke-intensity = 8 particles per tick
+- smoke-damage = 0.6 damage units per contact
+- dna-repair-rate = 0.12 (12% of current damage repaired per tick)
+- mutation-probability = 0.05 per unit of remaining damage
+- cancer-threshold = 6 mutations
+- smoke-persistence = 35 ticks
+
+You can change these values directly in the Code tab or Command Center if you want custom experiments.
+
+## LIMITATIONS
+
+This model is for education and hypothesis exploration only. Real lung carcinogenesis involves many additional mechanisms, including multiple carcinogens, specific driver mutations, cell death, clonal expansion, inflammation, immune responses, tissue architecture, dose history, and individual susceptibility.
+]]></info>
+
+<turtleShapes>
+  <shape name="default" rotatable="true" editableColorIndex="0">
+    <polygon color="-7500403" filled="true" marked="true">
+      <point x="150" y="5"></point>
+      <point x="40" y="250"></point>
+      <point x="150" y="205"></point>
+      <point x="260" y="250"></point>
+    </polygon>
+  </shape>
+</turtleShapes>
+
+<linkShapes>
+  <shape name="default" curviness="0.0">
+    <lines>
+      <line x="0.0" visible="true"><dash value="1.0"></dash><dash value="0.0"></dash></line>
+    </lines>
+    <indicator>
+      <shape name="link direction" rotatable="true" editableColorIndex="0">
+        <line endX="90" startY="150" marked="true" color="-7500403" endY="180" startX="150"></line>
+        <line endX="210" startY="150" marked="true" color="-7500403" endY="180" startX="150"></line>
+      </shape>
+    </indicator>
+  </shape>
+</linkShapes>
+
+<previewCommands>setup repeat 100 [ go ]</previewCommands>
+</model>

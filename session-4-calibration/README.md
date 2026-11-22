@@ -1,0 +1,54 @@
+# Session 4 — Fitting a model to data, and learning from it
+
+**ABM for Cancer · UCL Computational Cancer MSc · Session 4 of 5**
+
+Python (Mesa 3.3.x). Same environment as Session 3; nothing new to install.
+
+---
+
+## The big idea
+
+Last week every parameter of the smoking model was a guess. This week you fit two of
+them, `clock_rate` and `smoke_mutation_rate`, to the synthetic cohort, and find out
+what the fit can and cannot tell you.
+
+An ABM has **no likelihood** you can write down, but you can **simulate** from it.
+Approximate Bayesian Computation (ABC) uses exactly that:
+
+> draw parameters from the prior → simulate → summarise → keep the runs whose
+> summaries are close to the data → the kept parameters are the posterior.
+
+Then three checks that matter as much as the fit:
+
+1. **Recovery:** fit fake data made at values you chose. Do you get them back?
+2. **Identifiability:** can the data pin each parameter down, or only a combination
+   (a ridge)?
+3. **Model check:** simulate from the fit and compare *everything* with the data.
+   A fit always returns an answer, even for the wrong model.
+
+## Run the workshop
+
+```bash
+jupyter notebook workshop.ipynb
+```
+
+The 2,000-cohort sweep is **pre-computed** (`data/smoking_sweep.csv`), so nothing
+heavy runs on your laptop. A few cells simulate a handful of cohorts live (about 2 s
+each). Cells marked **TODO** are yours to write: your own summary in P1, the coin
+in P2 and the `abc` function.
+
+## What's here
+
+| File | What it is |
+|------|-----------|
+| `workshop.ipynb` | The practicals P1–P4 |
+| `data/smoking_sweep.csv` | 2,000 simulated cohorts on a Latin hypercube over the two parameters |
+| `student-guide.md` | What each practical is for, and what to write in your dossier |
+
+The model and cohort helpers are in `../session-3-microenvironment/`
+(`smoking_model.py`, `cohort.py`).
+
+## Model dossier
+
+P1–P4 fill **§7 Inference and identifiability** of your dossier, and P4 updates
+**§5**. Write your predictions in the prediction log before you run each 🔮 cell.

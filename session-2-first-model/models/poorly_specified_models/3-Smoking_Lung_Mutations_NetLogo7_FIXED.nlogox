@@ -1,0 +1,449 @@
+<?xml version="1.0" encoding="utf-8"?>
+<model version="NetLogo 7.0.4" snapToGrid="true">
+<code><![CDATA[
+globals [
+  cumulative-mutations
+  cumulative-cell-deaths
+  new-mutations
+  new-cell-deaths
+  smoke-event?
+
+  ;; Internal model parameters. These are deliberately separate from
+  ;; interface-widget globals so the code can compile independently.
+  smoking-enabled?
+  smoke-intensity-param
+  smoking-days-per-week-param
+  smoke-lesion-probability-param
+  background-damage-probability-param
+  repair-probability-param
+  mutation-probability-param
+  driver-fraction-param
+  lethal-damage-threshold-param
+  death-probability-param
+  replacement-probability-param
+  clonal-advantage-param
+]
+
+patches-own [
+  tissue?             ;; true for patches representing lung epithelial tissue
+  alive?              ;; false while the cell unit is dead and awaiting replacement
+  dna-damage          ;; unrepaired DNA lesions
+  mutations           ;; accumulated fixed mutations in this cell lineage
+  driver-mutations    ;; subset of mutations that confer a clonal advantage
+  lineage             ;; inherited lineage identifier
+  repair-factor       ;; cell-to-cell variation in DNA repair ability
+]
+
+to setup
+  clear-all
+  set-default-parameters
+  sync-controls
+
+  set cumulative-mutations 0
+  set cumulative-cell-deaths 0
+  set new-mutations 0
+  set new-cell-deaths 0
+  set smoke-event? false
+
+  ask patches [ setup-cell ]
+  reset-ticks
+end
+
+to set-default-parameters
+  ;; These defaults also make the model runnable if a widget is ever removed.
+  set smoking-enabled? true
+  set smoke-intensity-param 65
+  set smoking-days-per-week-param 7
+  set smoke-lesion-probability-param 0.12
+  set background-damage-probability-param 0.002
+  set repair-probability-param 0.55
+  set mutation-probability-param 0.03
+  set driver-fraction-param 0.05
+  set lethal-damage-threshold-param 6
+  set death-probability-param 0.25
+  set replacement-probability-param 0.35
+  set clonal-advantage-param 0.35
+end
+
+to sync-controls
+  ;; Read interface values by name at runtime. Using RUNRESULT here keeps
+  ;; widget-created globals out of the compiled model code and avoids
+  ;; "Nothing named ... has been defined" errors during model loading.
+  set smoking-enabled? widget-value "ui-smoking?" smoking-enabled?
+  set smoke-intensity-param widget-value "ui-smoke-intensity" smoke-intensity-param
+  set smoking-days-per-week-param widget-value "ui-smoking-days-per-week" smoking-days-per-week-param
+  set smoke-lesion-probability-param widget-value "ui-smoke-lesion-probability" smoke-lesion-probability-param
+  set background-damage-probability-param widget-value "ui-background-damage-probability" background-damage-probability-param
+  set repair-probability-param widget-value "ui-repair-probability" repair-probability-param
+  set mutation-probability-param widget-value "ui-mutation-probability" mutation-probability-param
+  set driver-fraction-param widget-value "ui-driver-fraction" driver-fraction-param
+  set lethal-damage-threshold-param widget-value "ui-lethal-damage-threshold" lethal-damage-threshold-param
+  set death-probability-param widget-value "ui-death-probability" death-probability-param
+  set replacement-probability-param widget-value "ui-replacement-probability" replacement-probability-param
+  set clonal-advantage-param widget-value "ui-clonal-advantage" clonal-advantage-param
+end
+
+to-report widget-value [widget-name fallback-value]
+  let answer fallback-value
+  carefully [
+    set answer runresult widget-name
+  ] [
+    ;; Keep the previous/default value if the named widget is unavailable.
+  ]
+  report answer
+end
+
+to setup-cell
+  ;; Two simple ellipses make a stylized left and right lung.
+  let left-lung? ((((pxcor + 7) ^ 2) / 56) + ((pycor ^ 2) / 210) <= 1) and (pxcor < -1)
+  let right-lung? ((((pxcor - 7) ^ 2) / 56) + ((pycor ^ 2) / 210) <= 1) and (pxcor > 1)
+  set tissue? (left-lung? or right-lung?)
+
+  ifelse tissue? [
+    set alive? true
+    set dna-damage 0
+    set mutations 0
+    set driver-mutations 0
+    set lineage (pxcor * 100 + pycor)
+
+    ;; Heritable repair variation centred on 1.0, clipped to a model range.
+    let sampled-factor random-normal 1.0 0.15
+    set repair-factor max (list 0.5 (min (list 1.5 sampled-factor)))
+  ] [
+    set alive? false
+    set dna-damage 0
+    set mutations 0
+    set driver-mutations 0
+    set lineage 0
+    set repair-factor 1.0
+  ]
+
+  recolor-cell
+end
+
+to go
+  if not any? patches with [tissue?] [ stop ]
+
+  ;; Let controls be changed while GO is running.
+  sync-controls
+
+  set new-mutations 0
+  set new-cell-deaths 0
+  set smoke-event? false
+
+  ;; Each tick represents one day. Smoking exposure occurs on an expected
+  ;; number of days per week set by the interface control.
+  if smoking-enabled? [
+    if random-float 7 < smoking-days-per-week-param [
+      set smoke-event? true
+      ask patches with [tissue? and alive?] [ receive-smoke-damage ]
+    ]
+  ]
+
+  ask patches with [tissue? and alive?] [ receive-background-damage ]
+  ask patches with [tissue? and alive?] [ repair-dna ]
+  ask patches with [tissue? and alive?] [ fix-mutations ]
+  ask patches with [tissue? and alive?] [ check-cell-death ]
+
+  replace-dead-cells
+  ask patches [ recolor-cell ]
+
+  tick
+end
+
+to receive-smoke-damage
+  ;; Exposure intensity scales the chance of receiving a lesion.
+  let lesion-risk (smoke-intensity-param / 100) * smoke-lesion-probability-param
+
+  if random-float 1 < lesion-risk [
+    set dna-damage dna-damage + 1
+
+    ;; Higher smoke intensity can occasionally create a second lesion.
+    if random-float 1 < (smoke-intensity-param / 200) [
+      set dna-damage dna-damage + 1
+    ]
+  ]
+end
+
+to receive-background-damage
+  if random-float 1 < background-damage-probability-param [
+    set dna-damage dna-damage + 1
+  ]
+end
+
+to repair-dna
+  if dna-damage > 0 [
+    let repair-chance min (list 1 (repair-probability-param * repair-factor))
+    if random-float 1 < repair-chance [
+      set dna-damage dna-damage - 1
+    ]
+  ]
+end
+
+to fix-mutations
+  if dna-damage > 0 [
+    ;; Multiple unrepaired lesions increase the chance that at least one
+    ;; becomes fixed as a mutation during this day.
+    let fixation-risk 1 - ((1 - mutation-probability-param) ^ dna-damage)
+
+    if random-float 1 < fixation-risk [
+      set mutations mutations + 1
+      set dna-damage dna-damage - 1
+      set cumulative-mutations cumulative-mutations + 1
+      set new-mutations new-mutations + 1
+
+      if random-float 1 < driver-fraction-param [
+        set driver-mutations driver-mutations + 1
+      ]
+    ]
+  ]
+end
+
+to check-cell-death
+  if dna-damage >= lethal-damage-threshold-param [
+    let scaled-death-risk death-probability-param * (dna-damage / lethal-damage-threshold-param)
+    let effective-death-risk min (list 1 scaled-death-risk)
+
+    if random-float 1 < effective-death-risk [
+      set alive? false
+      set cumulative-cell-deaths cumulative-cell-deaths + 1
+      set new-cell-deaths new-cell-deaths + 1
+    ]
+  ]
+end
+
+to replace-dead-cells
+  ;; Dead epithelial units can be replaced by a neighbouring living lineage.
+  ;; Driver-bearing neighbours may receive a clonal selection advantage.
+  ask patches with [tissue? and not alive?] [
+    if random-float 1 < replacement-probability-param [
+      let donors neighbors4 with [tissue? and alive?]
+
+      if any? donors [
+        let source one-of donors
+        let driver-donors donors with [driver-mutations > 0]
+
+        if any? driver-donors [
+          if random-float 1 < clonal-advantage-param [
+            set source one-of driver-donors
+          ]
+        ]
+
+        copy-lineage-from source
+      ]
+    ]
+  ]
+end
+
+to copy-lineage-from [source-cell]
+  set alive? true
+  set dna-damage 0
+  set mutations [mutations] of source-cell
+  set driver-mutations [driver-mutations] of source-cell
+  set lineage [lineage] of source-cell
+  set repair-factor [repair-factor] of source-cell
+end
+
+to recolor-cell
+  ifelse not tissue? [
+    set pcolor black
+  ] [
+    ifelse not alive? [
+      set pcolor gray - 2
+    ] [
+      ifelse driver-mutations >= 3 [
+        set pcolor red
+      ] [
+        ifelse driver-mutations > 0 [
+          set pcolor orange
+        ] [
+          ifelse mutations > 0 [
+            set pcolor yellow
+          ] [
+            ifelse dna-damage > 0 [
+              set pcolor violet
+            ] [
+              set pcolor green + 2
+            ]
+          ]
+        ]
+      ]
+    ]
+  ]
+end
+
+to-report living-cell-count
+  report count patches with [tissue? and alive?]
+end
+
+to-report damaged-cell-count
+  report count patches with [tissue? and alive? and dna-damage > 0]
+end
+
+to-report mutated-cell-count
+  report count patches with [tissue? and alive? and mutations > 0]
+end
+
+to-report driver-cell-count
+  report count patches with [tissue? and alive? and driver-mutations > 0]
+end
+
+to-report high-risk-cell-count
+  report count patches with [tissue? and alive? and driver-mutations >= 3]
+end
+
+to-report mean-mutations-per-living-cell
+  let living patches with [tissue? and alive?]
+  ifelse any? living
+    [ report mean [mutations] of living ]
+    [ report 0 ]
+end
+]]></code>
+
+<widgets>
+  <view x="350" wrappingAllowedX="false" y="10" frameRate="30.0" minPycor="-16" height="420" showTickCounter="true" patchSize="12.0" fontSize="11" wrappingAllowedY="false" width="420" tickCounterLabel="days" maxPycor="16" updateMode="1" maxPxcor="16" minPxcor="-16"></view>
+
+  <button x="10" y="10" height="42" disableUntilTicks="false" forever="false" kind="Observer" width="95" display="setup">setup</button>
+  <button x="115" y="10" height="42" disableUntilTicks="true" forever="true" kind="Observer" width="95" display="go">go</button>
+  <switch x="220" y="10" height="42" on="true" variable="ui-smoking?" width="120" display="smoking?"></switch>
+
+  <slider x="10" step="1" y="65" max="100" width="320" display="smoke intensity" height="50" min="0" direction="Horizontal" default="65.0" variable="ui-smoke-intensity" units="%"></slider>
+  <slider x="10" step="1" y="120" max="7" width="320" display="smoking days/week" height="50" min="0" direction="Horizontal" default="7.0" variable="ui-smoking-days-per-week"></slider>
+  <slider x="10" step="0.01" y="175" max="0.5" width="320" display="smoke lesion probability" height="50" min="0.0" direction="Horizontal" default="0.12" variable="ui-smoke-lesion-probability"></slider>
+  <slider x="10" step="0.001" y="230" max="0.02" width="320" display="background damage probability" height="50" min="0.0" direction="Horizontal" default="0.002" variable="ui-background-damage-probability"></slider>
+  <slider x="10" step="0.01" y="285" max="1.0" width="320" display="repair probability" height="50" min="0.0" direction="Horizontal" default="0.55" variable="ui-repair-probability"></slider>
+  <slider x="10" step="0.005" y="340" max="0.2" width="320" display="mutation probability" height="50" min="0.0" direction="Horizontal" default="0.03" variable="ui-mutation-probability"></slider>
+  <slider x="10" step="0.01" y="395" max="0.25" width="320" display="driver fraction" height="50" min="0.0" direction="Horizontal" default="0.05" variable="ui-driver-fraction"></slider>
+
+  <slider x="10" step="1" y="460" max="15" width="320" display="lethal damage threshold" height="50" min="1" direction="Horizontal" default="6.0" variable="ui-lethal-damage-threshold"></slider>
+  <slider x="10" step="0.01" y="515" max="1.0" width="320" display="death probability" height="50" min="0.0" direction="Horizontal" default="0.25" variable="ui-death-probability"></slider>
+  <slider x="10" step="0.01" y="570" max="1.0" width="320" display="replacement probability" height="50" min="0.0" direction="Horizontal" default="0.35" variable="ui-replacement-probability"></slider>
+  <slider x="10" step="0.01" y="625" max="1.0" width="320" display="clonal advantage" height="50" min="0.0" direction="Horizontal" default="0.35" variable="ui-clonal-advantage"></slider>
+
+  <monitor x="790" precision="0" y="10" height="55" fontSize="11" width="140" display="living cells">living-cell-count</monitor>
+  <monitor x="940" precision="0" y="10" height="55" fontSize="11" width="140" display="damaged cells">damaged-cell-count</monitor>
+  <monitor x="790" precision="0" y="75" height="55" fontSize="11" width="140" display="mutated cells">mutated-cell-count</monitor>
+  <monitor x="940" precision="0" y="75" height="55" fontSize="11" width="140" display="driver cells">driver-cell-count</monitor>
+  <monitor x="790" precision="0" y="140" height="55" fontSize="11" width="140" display="high-risk cells">high-risk-cell-count</monitor>
+  <monitor x="940" precision="0" y="140" height="55" fontSize="11" width="140" display="cumulative mutations">cumulative-mutations</monitor>
+  <monitor x="790" precision="0" y="205" height="55" fontSize="11" width="140" display="cell deaths">cumulative-cell-deaths</monitor>
+  <monitor x="940" precision="2" y="205" height="55" fontSize="11" width="140" display="mean mutations/cell">mean-mutations-per-living-cell</monitor>
+
+  <plot x="790" autoPlotX="true" yMax="100.0" autoPlotY="true" y="280" xMin="0.0" height="190" legend="true" xMax="100.0" yMin="0.0" width="440" xAxis="day" yAxis="cells" display="Cell states">
+    <setup></setup>
+    <update></update>
+    <pen interval="1.0" mode="0" display="damaged" color="-8630108" legend="true">
+      <setup></setup>
+      <update>plot damaged-cell-count</update>
+    </pen>
+    <pen interval="1.0" mode="0" display="mutated" color="-1184463" legend="true">
+      <setup></setup>
+      <update>plot mutated-cell-count</update>
+    </pen>
+    <pen interval="1.0" mode="0" display="driver" color="-955883" legend="true">
+      <setup></setup>
+      <update>plot driver-cell-count</update>
+    </pen>
+    <pen interval="1.0" mode="0" display="high-risk" color="-2674135" legend="true">
+      <setup></setup>
+      <update>plot high-risk-cell-count</update>
+    </pen>
+  </plot>
+
+  <plot x="790" autoPlotX="true" yMax="100.0" autoPlotY="true" y="485" xMin="0.0" height="190" legend="true" xMax="100.0" yMin="0.0" width="440" xAxis="day" yAxis="events" display="New events per day">
+    <setup></setup>
+    <update></update>
+    <pen interval="1.0" mode="0" display="new mutations" color="-16777216" legend="true">
+      <setup></setup>
+      <update>plot new-mutations</update>
+    </pen>
+    <pen interval="1.0" mode="0" display="cell deaths" color="-7500403" legend="true">
+      <setup></setup>
+      <update>plot new-cell-deaths</update>
+    </pen>
+  </plot>
+
+  <note x="350" y="445" backgroundDark="0" fontSize="11" width="420" markdown="true" height="230" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">**Colour key**
+
+- Green: living, no fixed mutation or current DNA damage
+- Violet: currently damaged DNA
+- Yellow: one or more fixed mutations
+- Orange: at least one driver mutation
+- Red: three or more driver mutations (high-risk clone)
+- Dark gray: dead cell unit awaiting replacement
+- Black: outside the stylized lung tissue
+
+Turn **smoking?** off while GO is running to model smoking cessation.</note>
+</widgets>
+
+<info><![CDATA[
+## WHAT IS IT?
+
+This is a deliberately simplified agent-based model of how repeated cigarette-smoke exposure can increase DNA damage and the accumulation of mutations in lung epithelial tissue. It is an educational model, not a clinical risk calculator and not a calibrated model of human lung cancer.
+
+## HOW IT WORKS
+
+Each colored patch inside the two lung-shaped regions represents a small epithelial cell unit. One tick represents one day.
+
+On a smoking day, each living cell unit has a smoke-intensity-dependent chance of receiving DNA damage. A low level of background damage can also occur without smoking. Cells attempt DNA repair; unrepaired lesions can become fixed mutations. A small user-controlled fraction of new mutations are labelled "driver" mutations.
+
+If DNA damage becomes high enough, a cell unit may die. Dead units can later be replaced by a neighboring living lineage. Lineages carrying driver mutations can be given a clonal advantage during replacement, allowing mutated clones to expand spatially.
+
+The model therefore represents five linked processes: exposure, DNA damage, repair, mutation fixation, and clonal selection.
+
+The interface controls are synchronized into explicitly declared model parameters at runtime. This keeps the code compilable even if an interface widget is renamed or unavailable.
+
+## HOW TO USE IT
+
+1. Press **SETUP**.
+2. Press **GO** to run continuously.
+3. Adjust smoke intensity and smoking days per week to alter exposure.
+4. Adjust repair and mutation parameters to explore how cellular mechanisms change mutation burden.
+5. Switch **smoking?** off while the model is running to represent smoking cessation. Existing mutations remain, while new smoke-associated damage stops.
+
+The main colors are: green = healthy-looking living cell unit, violet = DNA damage, yellow = mutated, orange = driver-bearing, red = three or more driver mutations, gray = dead.
+
+## IMPORTANT LIMITATIONS
+
+The probabilities are abstract teaching parameters rather than measured biological rates. Real lungs contain many cell types, spatial structures, immune responses, carcinogen-specific mutation signatures, variable exposure histories, and many molecular pathways that are not represented here. A red patch means "high-risk within this model," not cancer diagnosis.
+]]></info>
+
+<turtleShapes>
+  <shape name="default" rotatable="true" editableColorIndex="0">
+    <polygon color="-1920102913" filled="true" marked="true">
+      <point x="150" y="5"></point>
+      <point x="40" y="250"></point>
+      <point x="150" y="205"></point>
+      <point x="260" y="250"></point>
+    </polygon>
+  </shape>
+</turtleShapes>
+
+<linkShapes>
+  <shape name="default" curviness="0.0">
+    <lines>
+      <line x="-0.2" visible="false">
+        <dash value="0.0"></dash>
+        <dash value="1.0"></dash>
+      </line>
+      <line x="0.0" visible="true">
+        <dash value="1.0"></dash>
+        <dash value="0.0"></dash>
+      </line>
+      <line x="0.2" visible="false">
+        <dash value="0.0"></dash>
+        <dash value="1.0"></dash>
+      </line>
+    </lines>
+    <indicator>
+      <shape name="link direction" rotatable="true" editableColorIndex="0">
+        <line endX="90" startY="150" marked="true" color="-1920102913" endY="180" startX="150"></line>
+        <line endX="210" startY="150" marked="true" color="-1920102913" endY="180" startX="150"></line>
+      </shape>
+    </indicator>
+  </shape>
+</linkShapes>
+
+<previewCommands>setup
+repeat 250 [ go ]</previewCommands>
+</model>

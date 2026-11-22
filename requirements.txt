@@ -1,0 +1,12 @@
+# Python dependencies for Sessions 2-5
+# Session 1 and most of Session 2 need only a web browser (NetLogo Web).
+# Install before Session 2: its last practical (the Mesa port) uses Python.
+# Mesa is pinned: the 3.x API differs substantially from 2.x tutorials online.
+mesa==3.3.*
+numpy
+scipy
+pandas
+matplotlib
+scikit-learn
+salib
+jupyter
