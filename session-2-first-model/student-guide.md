@@ -20,11 +20,11 @@ enough to check code against. The standard one for ABMs is the **ODD protocol**
 and use one to get a model rebuilt in Python. That Python model is the tissue that
 next week's smoking model is built on.
 
-| | Practical | Time | What you come away with |
-|---|---|---|---|
-| P1 | Write an ODD, then swap | 20 min | An ODD, and a list of the places it was vague |
-| P2 | Find the bug | 25 min | Bugs found in six models, and the tests that showed them |
-| P3 | Same model, new platform | 20 min | A Python model, checked against NetLogo |
+|     | Practical                | Time   | What you come away with                                  |
+| --- | ------------------------ | ------ | -------------------------------------------------------- |
+| P1  | Write an ODD, then swap  | 20 min | An ODD, and a list of the places it was vague            |
+| P2  | Find the bug             | 25 min | Bugs found in six models, and the tests that showed them |
+| P3  | Same model, new platform | 20 min | A Python model, checked against NetLogo                  |
 
 **Predict before you run.** Each practical opens with a 🔮. Write your prediction
 down first.
@@ -48,8 +48,8 @@ from?
 1. **Write (≈13 min).** Fill in `odd-template.md` for the tumour model. Open the
    model's **Code** tab to check details, but write for someone who will never see
    the code and has to rebuild the model tomorrow.
-   - Under *Purpose and patterns*, name one pattern the model should reproduce.
-   - Under *Emergence*, name one thing the model does that no rule states.
+   - Under _Purpose and patterns_, name one pattern the model should reproduce.
+   - Under _Emergence_, name one thing the model does that no rule states.
 2. **Swap (≈7 min).** Read your neighbour's ODD as if you had to code it. List every
    place where you would have had to **guess**. Check at least:
    - Which neighbours count: 4 or 8?
@@ -95,13 +95,13 @@ Each variant has **zero, one or two** faults. You aren't told which.
    shouldn't. A **spec gap**: the ODD never said, so the code had to guess.
 
 | Variant | ODD element checked | What looks wrong | Test you ran | Result | Code bug or spec gap? |
-|---|---|---|---|---|---|
-| 1 | | | | | |
-| 2 | | | | | |
-| 3 | | | | | |
-| 4 | | | | | |
-| 5 | | | | | |
-| 6 | | | | | |
+| ------- | ------------------- | ---------------- | ------------ | ------ | --------------------- |
+| 1       |                     |                  |              |        |                       |
+| 2       |                     |                  |              |        |                       |
+| 3       |                     |                  |              |        |                       |
+| 4       |                     |                  |              |        |                       |
+| 5       |                     |                  |              |        |                       |
+| 6       |                     |                  |              |        |                       |
 
 **The verification toolkit.** Use at least one test per variant.
 
@@ -143,16 +143,37 @@ assistant, and a terminal open in the `session-2-first-model` folder.
 
 **Steps**
 
+0. **Install the environment**
+
+```bash
+python -m venv abm-env
+source abm-env/bin/activate # Windows: abm-env\Scripts\activate
+pip install -r requirements.txt
+python -c "import mesa; print('Mesa', mesa.__version__)" # expect 3.3.x
+```
+
 1. **Generate (≈5 min).** Paste the prompt from `odd/ai-prompt-template.md` into
    your AI assistant, then the whole of `odd/clonal-competition-odd.md` under it.
    Nothing else: no NetLogo code, no hints. Save the answer as
    `models/my_model.py`.
+2. **Run**
+
+```bash
+python models/clonal_competition.py
+```
+
+3. **Visualise** Runs the same model, with a visualisation
+
+```bash
+python models/clonal_competition_look.py
+```
+
 2. **Audit (≈5 min).** Go through the ODD element by element, as in P2.
    - Does every ODD element map to code, and every piece of code to an element?
    - Read the AI's `# SPEC GAP` list. Did it flag every gap, or fill some silently?
    - Look for the old Mesa 2 API (`mesa.time`, `RandomActivation`). It no longer
      exists.
-3. **Dock it (≈10 min).**
+3. **Dock it (≈10 min).** Compares output to previous netlogo model.
 
    ```bash
    python models/docking.py --model models/my_model.py
