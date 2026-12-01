@@ -44,6 +44,10 @@ after Session 1.
   > is removed in 3.x. If generated code throws
   > `AttributeError: module 'mesa' has no attribute 'time'`, that is the reason.
 
+- **From Session 3, you can skip the install.** Each session's student guide links
+  to its notebook in Google Colab, which runs in your browser. Your own Python works
+  too.
+
 - **Keep the folders where they are.** From Session 3 on, the code in one session
   folder imports the model from `session-3-microenvironment/`. Start Jupyter in the
   folder of the session you are working on.

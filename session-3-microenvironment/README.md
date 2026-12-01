@@ -2,14 +2,15 @@
 
 **ABM for Cancer · UCL Computational Cancer MSc · Session 3 of 5**
 
-Python with Mesa 3.3 (set up as in the [top-level README](../README.md)). Start
-Jupyter **in this folder**, open a new notebook, and follow
-[`student-guide.md`](student-guide.md): all the code you need is there.
+**Start here:** [`student-guide.md`](student-guide.md) (how the session works, and
+the reading list). The practicals are in one notebook, `workshop.ipynb`:
+[**open it in Colab**](https://colab.research.google.com/github/ucl-respiratory/abm-course-public/blob/main/session-3-microenvironment/workshop.ipynb),
+nothing to install. Or start Jupyter **in this folder** and open it there.
 
 ## The big idea
 
 Last week's healthy tissue becomes a smoker's airway and meets data from 42 people.
-It fails to reproduce one pattern. You add a mechanism to fix it, and have to
+It fails to reproduce some patterns. You add a mechanism to fix it, and have to
 justify it: **a mechanism earns its place only if it explains a pattern the simpler
 model can't.**
 
@@ -17,9 +18,10 @@ model can't.**
 
 | File | What it is |
 |------|-----------|
-| `student-guide.md` | The practicals, step by step, with the code |
+| `student-guide.md` | How the session works: pairs and groups, what you'll do, reading |
+| `workshop.ipynb` | The practicals. Every cell is ready to run |
 | `smoking_model.py` | The smoking model, with switchable mechanisms. Read its docstring |
-| `cohort.py` | Helpers: load the cohort, simulate every patient, summary statistics |
+| `cohort.py` | Helpers: load the cohort, simulate every patient, summary statistics, plots |
 | `data/synthetic_patients.csv`, `data/synthetic_cells.csv` | The synthetic cohort: 42 people, 301 sequenced cells |
 | `tumour_oxygen_model.py`, `viz.py` | Lecture demo: a tumour with an oxygen field and a necrotic core |
 | `example_output.png` | What a run of the oxygen demo looks like |

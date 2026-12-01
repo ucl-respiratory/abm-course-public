@@ -2,240 +2,109 @@
 
 **How much complexity should a model have?**
 
-Python with Mesa 3.3. Start Jupyter **in this folder** (`session-3-microenvironment/`)
-and open a **new notebook**. All the code you need is in this guide: copy each block
-into a cell. Formative, no marks. A PGTA is circulating.
+Last week you built a healthy airway tissue. Today it becomes a smoker's airway and
+meets data from 42 people. It will fail. The question is what to add to fix it, and
+how much. The rule you'll use: **a mechanism earns its place only if it explains a
+pattern the simpler model can't.**
 
-**Why today matters.** Last week you built a healthy airway tissue. Today it becomes
-a smoker's airway and meets data from 42 people. It will fail. The question is what
-to add to fix it, and how much. The rule you'll use: **a mechanism earns its place
-only if it explains a pattern the simpler model can't.**
+Formative, no marks. A PGTA is circulating.
 
-| | Practical | Time | What you come away with |
-|---|---|---|---|
-| P1 | Test the base model against the cohort | 25 min | Which patterns the model passes and fails, and why |
-| P2 | Earn your mechanism | 30 min | One added mechanism, re-tested, with its cost in parameters |
-| P3 | Complexity budget | 10 min | Where your mechanism sits among the class's |
+## Before you arrive (25 min)
 
-**Predict before you run.** Write each 🔮 prediction in your dossier's prediction
-log before running the cell.
+1. **Read** Grimm et al. (2005), the first paper in [Reading](#reading) below. It is
+   five pages and it is today's method.
+2. **Check you can open the notebook** (next section). You don't need to run it
+   yet; just make sure it opens.
 
----
+## Open the notebook
 
-## The model and the data, in brief
+Everything happens in one notebook, `workshop.ipynb`. **You don't write any code
+today**: every cell is ready to run. Where you change something, it is one word or
+one number, marked ✏️.
 
-**The model** (`smoking_model.py`; read its docstring). A 20 × 20 patch of airway
-lining; each site holds one basal cell. One tick is one year. One run is one person,
-from birth to the age their cells were sampled. Each year, each cell:
+**Option A — Google Colab (recommended, nothing to install).**
+[**Open `workshop.ipynb` in Colab**](https://colab.research.google.com/github/ucl-respiratory/abm-course-public/blob/main/session-3-microenvironment/workshop.ipynb).
+Then:
 
-1. **mutates:** gains about 20 "clock" mutations, plus about 60 more if the person
-   smokes that year;
-2. **may die:** 10% a year; smoke doubles that, unless the cell carries a driver;
-3. **may divide** into an empty neighbouring site (90% a year). The daughter copies
-   the parent's mutations. While smoking, a daughter sometimes gains a **driver**,
-   which protects it from smoke.
+1. **File → Save a copy in Drive.** Otherwise your notes are lost when you close the
+   tab.
+2. Run the first cell (**Shift + Enter**). It installs Mesa and fetches the course
+   files: about 30 seconds. If Colab warns that the notebook "was not authored by
+   Google", click **Run anyway**.
 
-At the sampling age, a few cells are "sequenced": each mutation is detected with
-probability 0.9, as in the real data.
+Colab needs a Google account. If you don't have one or don't want one, work on your
+partner's screen: you are in pairs anyway.
 
-**The data** (`data/`). 42 patients (12 never, 14 current, 16 ex-smokers): start,
-quit and sampling ages. 301 sequenced cells: a mutation count for each. The data
-were made by a hidden model. Your job, over three sessions, is to work out what it
-was.
+**Option B — your own Python** (if you set it up for Session 2). Start Jupyter **in
+this folder** (`session-3-microenvironment/`) and open `workshop.ipynb`. The same
+first cell works.
 
-**The three patterns** you test against all session:
+## How today works
+
+| | Practical | Time | Who with | What you come away with |
+|---|---|---|---|---|
+| P1 | Test the base model against the cohort | 25 min | **Pairs** | Which patterns the model passes and fails, and why |
+| P2 | Earn your mechanism | 30 min | **Groups of 3–4** | One added mechanism, re-tested, with its cost in parameters |
+| P3 | Complexity budget | 10 min | Whole class | Where your mechanism sits among the class's |
+
+**Pairs (P1).** One **driver** runs the cells; one **navigator** reads the
+instructions aloud, keeps time and writes notes. Swap at Step 3. The navigator's
+job matters as much as the driver's: most of P1 is deciding what the output means.
+
+**Groups (P2).** Two pairs join up. Your PGTA gives your group one mechanism. Roles:
+**driver** (runs the cells), **recorder** (writes the ODD change and the cost),
+**reporter** (gives your one-line result in P3), and in a group of four a
+**sceptic** (asks "how do we know?" at every step). Swap roles from P1, so the
+person who drove then doesn't drive now.
+
+**Predict before you run.** Wherever you see 🔮, write your prediction in your
+dossier's prediction log before running the cell.
+
+## What you'll do
+
+The notebook has all the steps. In brief:
+
+**P1 — Test the base model (pairs).**
+
+1. Fill in a short table of what changed since Session 2 (five blanks; no code
+   reading needed).
+2. Sanity check: why does a never-smoker gain about 18 *observed* mutations a year,
+   not 20?
+3. Run all 42 patients through the model and compare the picture with the data.
+4. Test the three patterns with numbers and a chart. Which fail, and why?
+
+**P2 — Earn your mechanism (groups).**
+
+1. Read your mechanism's card: the idea, the few lines of code that do it, and its
+   new parameters.
+2. Change one word to switch it on. Look at one ex-smoker's airway with and without
+   it.
+3. Re-test the whole cohort. Optional: turn one dial (a parameter) and re-test.
+4. Count the price, and write your group's line on the board.
+
+**P3 — Complexity budget (whole class).** Each reporter reads out their group's
+line. Did more than one mechanism help? Can the patterns tell them apart? What data
+would?
+
+**Finished early?** The notebook ends with optional extras: try another group's
+mechanism, the lecture's oxygen demo, and, for confident coders, building your own
+mechanism.
+
+## The three patterns
+
+You test against these all session:
 
 - **(a)** Smokers' cells carry more mutations, more with longer smoking.
 - **(b)** Ex-smokers have a subset of near-normal cells; current smokers have almost
   none.
 - **(c)** Cells within one person vary a lot.
 
----
-
-## Practical 1 — Test the base model against the cohort (25 min)
-
-**Why.** Before adding anything, find out exactly where the simplest model fails. A
-failed pattern isn't bad news: it tells you what is missing.
-
-**🔮 Predict.** Which of (a), (b) and (c) will the base model pass?
-
-### Step 1 — What changed since Session 2? (≈5 min)
-
-Compare `smoking_model.py` with the clonal-competition ODD from last week
-(`session-2-first-model/odd/clonal-competition-odd.md`). List every change: new
-state variables, new rules, new parameters, a different world, a new observation
-step.
-
-📒 **Dossier 4.2.**
-
-### Step 2 — Set up and sanity-check (≈5 min)
-
-```python
-import numpy as np
-import pandas as pd
-import matplotlib.pyplot as plt
-from smoking_model import simulate_patient
-from cohort import load_cohort, simulate_cohort, summary_statistics, plot_observed_vs_simulated
-
-patients, observed = load_cohort()
-patients.head()
-```
-
-🔮 A never-smoker gains 20 mutations per cell per year. How many will we *observe*
-per year? Then check:
-
-```python
-counts, model = simulate_patient(sample_age=50, n_cells=10, seed=1)
-print(np.mean(counts) / 50)
-```
-
-Why that number and not 20?
-
-### Step 3 — Run every patient through the model (≈5 min)
-
-Each simulated person gets that patient's own smoking history and the same number of
-sequenced cells. One cohort takes about 2 seconds.
-
-```python
-sim = simulate_cohort(patients, seed=1)
-plot_observed_vs_simulated(patients, observed, sim);
-```
-
-Look at the two plots side by side. What looks different?
-
-### Step 4 — Test the patterns with numbers (≈10 min)
-
-One run is an anecdote, so average over three:
-
-```python
-def test(mechanisms=(), seeds=(1, 2, 3), **params):
-    """Simulate the cohort once per seed; return the mean summary statistics."""
-    runs = [summary_statistics(patients, simulate_cohort(patients, mechanisms=mechanisms,
-                                                         seed=s, **params))
-            for s in seeds]
-    return pd.DataFrame(runs).mean()
-
-results = pd.DataFrame({"data": summary_statistics(patients, observed), "base": test()})
-results.round(3)
-```
-
-What the rows mean (`never_`, `current_`, `ex_` are the three groups):
-
-| Row | Meaning | Pattern |
-|---|---|---|
-| `*_rate` | Mutations per cell per year of age | (a) |
-| `*_near_normal` | Share of a smoker's cells no faster than the fastest 5% of never-smokers' cells | (b) |
-| `*_within_cv` | Spread of cells within one person (SD ÷ mean), averaged over people | (c) |
-
-**Questions**
-
-- Which patterns pass? Which fail, and by how much?
-- Why can't this model make near-normal cells in ex-smokers? (Can a cell lose a
-  mutation? Where do the cells alive after quitting come from?)
-- Why are cells within one person so alike in the model?
-
-📒 **Dossier 5:** fill in the base-model column of the pattern table.
-
-**You're done when** you can say which patterns fail and give a reason for each.
-
-**Debrief.** What would have to be true about the tissue for it to recover after
-quitting?
-
----
-
-## Practical 2 — Earn your mechanism (30 min)
-
-**Why.** The base model fails. You'll add **one** mechanism and see whether it earns
-its place: does it fix a failed pattern without breaking the others, and at what
-cost?
-
-Your group takes **one** mechanism (your PGTA will help groups spread out):
-
-| Mechanism | The idea | New parameters (defaults) |
-|---|---|---|
-| `fitness_cost` | Drivers help under smoke but are a burden in clean air: after quitting, driver cells divide at half the rate | `fitness_cost` (0.5) |
-| `reservoir` | A few sites hold slow-dividing stem cells, mostly shielded from smoke. They never die and occasionally divide, making ordinary low-mutation daughters | `reservoir_fraction` (0.05), `reservoir_exposure` (0.05), `reservoir_division_rate` (0.20) |
-| `immune` | The immune system removes cells, more readily the more mutations they carry | `immune_rate` (0.05) |
-
-**🔮 Predict.** Will your mechanism fix (b)? (c)? Will it break (a)?
-
-### Step 1 — Write the ODD change (≈5 min)
-
-In ODD terms: which state variables, rules and parameters does your mechanism add or
-change? Read its code in `smoking_model.py` (search for its name).
-
-📒 **Dossier 4.3.**
-
-### Step 2 — Sanity check on one person (≈5 min)
-
-Follow one ex-smoker (smoked from 18 to 50, sampled at 70) with and without your
-mechanism. Replace `"reservoir"` with yours:
-
-```python
-for mech in [(), ("reservoir",)]:
-    counts, m = simulate_patient(sample_age=70, n_cells=10, start_age=18, quit_age=50,
-                                 mechanisms=mech, seed=1)
-    print(mech or "base", "near-normal share of the whole tissue:",
-          round(m.near_normal_fraction(), 2), "| sampled:", sorted(counts))
-```
-
-Does the mechanism do what you expected to this one person?
-
-### Step 3 — Re-test the cohort (≈10 min)
-
-```python
-results["mine"] = test(mechanisms=("reservoir",))     # your mechanism here
-results.round(3)
-```
-
-Does it fix (b)? (c)? Did (a) still pass?
-
-**Optional: change a parameter.** For example
-`test(mechanisms=("reservoir",), reservoir_fraction=0.10)`. Does more of your
-mechanism close the gap? Is it plausible biologically?
-
-### Step 4 — Count the price (≈5 min)
-
-How many new parameters did you add? Which could you set from biology, and which
-would you just have to guess?
-
-📒 **Dossier 5:** your mechanism's column, and its price.
-
-**Stretch: build your own.** Copy `smoking_model.py` to `my_smoking_model.py`, add
-your mechanism, and run the cohort with it:
-
-```python
-import cohort, my_smoking_model
-cohort.simulate_patient = my_smoking_model.simulate_patient   # use your model
-results["own"] = test(mechanisms=("my_mechanism",))
-```
-
-(Add `"my_mechanism"` to `MECHANISMS` in your copy.) Then compare it with the
-built-in version of the same idea.
-
-**You're done when** you have a results column for your mechanism and can say, in
-one line, what it fixed and what it cost.
-
----
-
-## Practical 3 — Complexity budget (10 min, whole class)
-
-Each group reports **in one line**: our mechanism; did it fix (b)? (c)? how many new
-parameters?
-
-Think about:
-
-- Did more than one mechanism move the model the right way?
-- Can patterns (a)–(c) tell the mechanisms apart?
-- What new data would? (What could you measure that you don't have now?)
-
----
-
 ## After the session
 
 📒 **Dossier:**
 
-- **Section 5:** fill in the other groups' columns from P3.
+- **Section 4.2** (P1 table) and **4.3** (your mechanism).
+- **Section 5:** your columns, plus the other groups' columns from P3.
 - **Section 3:** revise your abstraction with the levels table (gene, cell, clone,
   patient, cohort: which does the model simulate, and which does it summarise?).
 - **Section 6:** add what you learned today to your verification plan.
@@ -245,4 +114,89 @@ Keep your group's mechanism and results. They are one of the competing explanati
 in Session 5.
 
 **Next week:** every parameter so far was a guess. You'll fit two of them to the
-data and find out what the data can and can't pin down.
+data and find out what the data can and can't pin down. Read Sunnåker et al. (2013)
+before you come (below).
+
+---
+
+## Reading
+
+Most of these are free to read online. For the rest, follow the DOI link while
+logged in to UCL Library.
+
+### Before this session (essential, 20 min)
+
+- **Grimm V et al. (2005).** Pattern-oriented modeling of agent-based complex
+  systems: lessons from ecology. *Science* 310:987–991.
+  [doi:10.1126/science.1116681](https://doi.org/10.1126/science.1116681)
+  — *Today's method in five pages. Look closely at Figure 1 (the "Medawar zone") and
+  the argument for testing against several patterns at once.*
+
+### After this session (recommended: pick two, about an hour)
+
+- **Sun Z et al. (2016).** Simple or complicated agent-based models? A complicated
+  issue. *Environmental Modelling & Software* 86:56–67.
+  [doi:10.1016/j.envsoft.2016.09.006](https://doi.org/10.1016/j.envsoft.2016.09.006)
+  — *The KISS vs KIDS debate from the lecture, with practical advice on how complex
+  to go.*
+- **Waclaw B et al. (2015).** A spatial model predicts that dispersal and cell
+  turnover limit intratumour heterogeneity. *Nature* 525:261–264.
+  [doi:10.1038/nature14971](https://doi.org/10.1038/nature14971)
+  — *A deliberately simple cancer ABM that answers a real question.*
+- **Clayton E et al. (2007)** and **Mascré G et al. (2012)**, read together. A
+  single type of progenitor cell maintains normal epidermis, *Nature* 446:185–189
+  ([doi:10.1038/nature05574](https://doi.org/10.1038/nature05574)); Distinct
+  contribution of stem and progenitor cells to epidermal maintenance, *Nature*
+  489:257–262 ([doi:10.1038/nature11393](https://doi.org/10.1038/nature11393))
+  — *The skin example from the end of the lecture: two models, similar data. Read
+  the abstracts and the main modelling figure of each.*
+- **Gutenkunst RN et al. (2007).** Universally sloppy parameter sensitivities in
+  systems biology models. *PLoS Computational Biology* 3:e189.
+  [doi:10.1371/journal.pcbi.0030189](https://doi.org/10.1371/journal.pcbi.0030189)
+  — *Why big models are hard to fit. The abstract and Figure 1 are enough; it sets
+  up Session 4.*
+
+### Going further (optional)
+
+- **Levins R (1966).** The strategy of model building in population biology.
+  *American Scientist* 54:421–431. — *The generality / realism / precision
+  trade-off.*
+- **Edmonds B, Moss S (2005).** From KISS to KIDS: an "anti-simplistic" modelling
+  approach. *LNCS* 3415:130–144.
+  [doi:10.1007/978-3-540-32243-6_11](https://doi.org/10.1007/978-3-540-32243-6_11)
+- **Weisberg M (2006).** Robustness analysis. *Philosophy of Science* 73:730–742.
+  [doi:10.1086/518628](https://doi.org/10.1086/518628) — *What it means when several
+  different models agree.*
+- **Anderson PW (1972).** More is different. *Science* 177:393–396.
+  [doi:10.1126/science.177.4047.393](https://doi.org/10.1126/science.177.4047.393)
+  — *A classic, four pages: each level of organisation has its own rules.*
+- **Simon HA (1962).** The architecture of complexity. *Proceedings of the American
+  Philosophical Society* 106:467–482.
+- **Thomlinson RH, Gray LH (1955).** The histological structure of some human lung
+  cancers and the possible implications for radiotherapy. *British Journal of
+  Cancer* 9:539–549. [doi:10.1038/bjc.1955.55](https://doi.org/10.1038/bjc.1955.55)
+  — *The oxygen-field demo, observed in real tumours.*
+- **Gong C et al. (2017).** A computational multiscale agent-based model for
+  simulating spatio-temporal tumour immune response to PD1 and PDL1 inhibition.
+  *J R Soc Interface* 14:20170320.
+  [doi:10.1098/rsif.2017.0320](https://doi.org/10.1098/rsif.2017.0320) — *A
+  deliberately complex cancer ABM, to compare with Waclaw et al.*
+- **Ghaffarizadeh A et al. (2018).** PhysiCell: an open source physics-based cell
+  simulator for 3-D multicellular systems. *PLoS Computational Biology*
+  14:e1005991. [doi:10.1371/journal.pcbi.1005991](https://doi.org/10.1371/journal.pcbi.1005991)
+
+### Save for after Session 5
+
+- **Yoshida K et al. (2020).** Tobacco smoking and somatic mutations in human
+  bronchial epithelium. *Nature* 578:266–272.
+  [doi:10.1038/s41586-020-1961-1](https://doi.org/10.1038/s41586-020-1961-1)
+  — *The source of today's patterns. Its discussion gives the authors' explanation
+  for the near-normal cells, which is what Sessions 4 and 5 ask you to work out.
+  Read it afterwards and see whether you agree.*
+
+### Before Session 4 (essential, 30 min)
+
+- **Sunnåker M et al. (2013).** Approximate Bayesian computation. *PLoS
+  Computational Biology* 9:e1002803.
+  [doi:10.1371/journal.pcbi.1002803](https://doi.org/10.1371/journal.pcbi.1002803)
+  — *A short tutorial on the fitting method you'll use next week.*
