@@ -21,8 +21,8 @@ model can't.**
 | `student-guide.md` | How the session works: pairs and groups, what you'll do, reading |
 | `workshop.ipynb` | The practicals. Every cell is ready to run |
 | `smoking_model.py` | The smoking model, with switchable mechanisms. Read its docstring |
-| `cohort.py` | Helpers: load the cohort, simulate every patient, summary statistics, plots |
-| `data/synthetic_patients.csv`, `data/synthetic_cells.csv` | The synthetic cohort: 42 people, 301 sequenced cells |
+| `cohort.py` | Helpers: load the cohort, simulate every patient, summary statistics, and the plots that explore the data and draw the three patterns (the same plots work on model output) |
+| `data/synthetic_patients.csv`, `data/synthetic_cells.csv` | The synthetic cohort: 42 people, 1,622 sequenced cells (16–60 each) |
 | `tumour_oxygen_model.py`, `viz.py` | Lecture demo: a tumour with an oxygen field and a necrotic core |
 | `example_output.png` | What a run of the oxygen demo looks like |
 

@@ -16,8 +16,8 @@ the code you need.
 
 The course follows one question: **smoking fills the airway with mutant clones, so
 why does the tissue recover when people stop?** One model grows a step each week,
-and you test it against one dataset: a synthetic cohort of 42 people and 301
-sequenced cells.
+and you test it against one dataset: a synthetic cohort of 42 people and about
+1,600 sequenced cells.
 
 ## Your model dossier
 

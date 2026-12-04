@@ -43,7 +43,7 @@ first cell works.
 
 | | Practical | Time | Who with | What you come away with |
 |---|---|---|---|---|
-| P1 | Test the base model against the cohort | 25 min | **Pairs** | Which patterns the model passes and fails, and why |
+| P1 | Meet the data, then test the base model against it | 30 min | **Pairs** | Where each pattern shows in the data; which the model passes and fails, and why |
 | P2 | Earn your mechanism | 30 min | **Groups of 3–4** | One added mechanism, re-tested, with its cost in parameters |
 | P3 | Complexity budget | 10 min | Whole class | Where your mechanism sits among the class's |
 
@@ -64,14 +64,18 @@ dossier's prediction log before running the cell.
 
 The notebook has all the steps. In brief:
 
-**P1 — Test the base model (pairs).**
+**P1 — Meet the data, then test the base model (pairs).**
 
-1. Fill in a short table of what changed since Session 2 (five blanks; no code
+1. Meet the data: the 42 people's smoking histories, every cell's mutation count,
+   one person at a time, and a table you can sort. Then find patterns (a)–(c) in
+   three pictures.
+2. Fill in a short table of what changed since Session 2 (five blanks; no code
    reading needed).
-2. Sanity check: why does a never-smoker gain about 18 *observed* mutations a year,
+3. Sanity check: why does a never-smoker gain about 18 *observed* mutations a year,
    not 20?
-3. Run all 42 patients through the model and compare the picture with the data.
-4. Test the three patterns with numbers and a chart. Which fail, and why?
+4. Run all 42 patients through the model and draw the same three pictures under the
+   data's. What looks different?
+5. Test the three patterns with numbers and a chart. Which fail, and why?
 
 **P2 — Earn your mechanism (groups).**
 
@@ -79,7 +83,8 @@ The notebook has all the steps. In brief:
    new parameters.
 2. Change one word to switch it on. Look at one ex-smoker's airway with and without
    it.
-3. Re-test the whole cohort. Optional: turn one dial (a parameter) and re-test.
+3. Re-test the whole cohort: the three pictures again, now with your mechanism's
+   row, then the numbers. Optional: turn one dial (a parameter) and re-test.
 4. Count the price, and write your group's line on the board.
 
 **P3 — Complexity budget (whole class).** Each reporter reads out their group's

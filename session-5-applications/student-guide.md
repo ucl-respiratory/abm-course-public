@@ -275,7 +275,7 @@ pd.DataFrame({"prior": sweep[PARAMS].mean(), "closest 5%": kept[PARAMS].mean(),
 ```
 
 1. Which posteriors look like the prior? What does that mean (Session 4)?
-2. Compare the smoking rate with your Session 4 fit of the base model (46). Why is it
+2. Compare the smoking rate with your Session 4 fit of the base model (43). Why is it
    different now?
 3. Now rank by all five real distances: `closest(sweep, REAL)`. What changes? What
    does that tell you about the choice of distance?

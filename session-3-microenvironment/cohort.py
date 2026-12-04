@@ -27,7 +27,7 @@ from smoking_model import simulate_patient
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 STATUS_ORDER = ["never", "current", "ex"]
-STATUS_COLOURS = {"never": "#2a9d8f", "current": "#e76f51", "ex": "#6c757d"}
+STATUS_COLOURS = {"never": "#2a9d8f", "current": "#e76f51", "ex": "#3d5a99"}
 
 
 # --------------------------------------------------------------------------
@@ -141,6 +141,286 @@ def plot_observed_vs_simulated(patients, observed, simulated, titles=None):
                              sharex=True, sharey=True)
     for ax, cells, t in zip(axes, [observed] + list(sims), titles):
         plot_burden_vs_age(patients, cells, ax=ax, title=t)
+    fig.tight_layout()
+    return fig
+
+
+# --------------------------------------------------------------------------
+# Exploring a cohort, and the three patterns as pictures
+# --------------------------------------------------------------------------
+# Every function below takes a patients table and a cells table, so the SAME
+# picture can be drawn for the real data and for a model's output. That is
+# the point: compare like with like.
+_INK, _MUTED, _RULE = "#2B2B2B", "#6B6F76", "#D5D7DB"
+STATUS_LABELS = {"never": "never-smokers", "current": "current smokers",
+                 "ex": "ex-smokers"}
+
+
+def near_normal_limit(df):
+    """The near-normal limit, in mutations per cell per year of age: the
+    fastest 5% of never-smokers' cells (95th percentile). Defined from the
+    cohort itself, so it is computed the same way for data and model."""
+    return float(np.quantile(df.loc[df.smoking_status == "never", "rate"], 0.95))
+
+
+def clock_rate_estimate(df):
+    """Mutations per cell per year of age in never-smokers: what age alone gives."""
+    never = df[df.smoking_status == "never"]
+    return float((never.mutation_count / never.sample_age).mean())
+
+
+def _ordered(table, status_col="smoking_status", age_col="sample_age"):
+    """Sort never -> current -> ex, then by age."""
+    key = table[status_col].map({s: i for i, s in enumerate(STATUS_ORDER)})
+    return table.assign(_k=key).sort_values(["_k", age_col]).drop(columns="_k")
+
+
+def patient_table(patients, cells):
+    """One row per patient: smoking history plus a summary of their cells.
+
+    Columns: status, age, years_smoked, years_since_quit, cells, mean_mutations,
+    per_year (mean / age), extra_mutations (mean minus what age alone gives),
+    spread (SD / mean of their cells), near_normal_share (blank for
+    never-smokers, since the near-normal limit is defined from them)."""
+    df = per_cell_table(patients, cells)
+    df["near_normal"] = df["rate"] <= near_normal_limit(df)
+    clock = clock_rate_estimate(df)
+    t = df.groupby("patient_id").agg(
+        status=("smoking_status", "first"), age=("sample_age", "first"),
+        years_smoked=("smoking_years", "first"), quit_age=("quit_age", "first"),
+        cells=("mutation_count", "size"), mean_mutations=("mutation_count", "mean"),
+        sd=("mutation_count", "std"), near_normal_share=("near_normal", "mean"))
+    t["years_since_quit"] = t["age"] - t["quit_age"]
+    t["per_year"] = t["mean_mutations"] / t["age"]
+    t["extra_mutations"] = t["mean_mutations"] - clock * t["age"]
+    t["spread"] = t["sd"] / t["mean_mutations"]
+    # the limit is defined from never-smokers, so their share says nothing
+    t.loc[t.status == "never", "near_normal_share"] = np.nan
+    t = _ordered(t.reset_index(), "status", "age").set_index("patient_id")
+    cols = ["status", "age", "years_smoked", "years_since_quit", "cells",
+            "mean_mutations", "per_year", "extra_mutations", "spread",
+            "near_normal_share"]
+    return t[cols].round({"mean_mutations": 0, "per_year": 1, "extra_mutations": 0,
+                          "spread": 3, "near_normal_share": 2})
+
+
+def _tidy(ax):
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    for side in ("left", "bottom"):
+        ax.spines[side].set_color(_MUTED)
+    ax.tick_params(colors=_MUTED, labelcolor=_INK, labelsize=8)
+    ax.grid(axis="y", color=_RULE, lw=0.6)
+    ax.set_axisbelow(True)
+
+
+def _status_legend(fig, y=1.0):
+    import matplotlib.pyplot as plt
+    handles = [plt.Line2D([], [], ls="", marker="o", ms=7,
+                          color=STATUS_COLOURS[s], label=STATUS_LABELS[s])
+               for s in STATUS_ORDER]
+    fig.legend(handles=handles, loc="upper center", ncol=3, frameon=False,
+               fontsize=9, bbox_to_anchor=(0.5, y))
+
+
+def plot_histories(patients, ax=None):
+    """Each patient's life as a line: thin from birth, thick while smoking,
+    a dot at the age the cells were sampled (number of cells written beside it)."""
+    import matplotlib.pyplot as plt
+    if ax is None:
+        _, ax = plt.subplots(figsize=(7, 0.17 * len(patients) + 1))
+    pts = _ordered(patients).reset_index(drop=True)
+    for i, pt in pts.iterrows():
+        colour = STATUS_COLOURS[pt.smoking_status]
+        ax.plot([0, pt.sample_age], [i, i], color=_RULE, lw=1.5,
+                solid_capstyle="round")
+        if pt.smoking_status != "never":
+            stop = pt.sample_age if pd.isna(pt.quit_age) else pt.quit_age
+            ax.plot([pt.start_age, stop], [i, i], color=colour, lw=4,
+                    solid_capstyle="round")
+        ax.plot(pt.sample_age, i, "o", ms=6, color=colour, mec="white", mew=1)
+        ax.text(pt.sample_age + 1.5, i, f"{int(pt.n_cells)} cells", va="center",
+                fontsize=6.5, color=_MUTED)
+    ax.set_yticks(range(len(pts)), pts.patient_id, fontsize=6.5)
+    ax.invert_yaxis()
+    ax.set_xlim(0, 92)
+    ax.set_xlabel("age (years)   |   thick = smoking   ·   dot = cells sampled",
+                  fontsize=9, color=_INK)
+    _tidy(ax)
+    ax.grid(False)
+    _status_legend(ax.figure)
+    return ax
+
+
+def plot_cell_distributions(patients, cells, title=None):
+    """Histogram of every cell's mutations per year of age, one panel per
+    smoking status, with the near-normal limit marked."""
+    import matplotlib.pyplot as plt
+    df = per_cell_table(patients, cells)
+    limit = near_normal_limit(df)
+    bins = np.linspace(0, df["rate"].max() * 1.05, 45)
+    fig, axes = plt.subplots(3, 1, figsize=(7, 5.2), sharex=True)
+    for ax, status in zip(axes, STATUS_ORDER):
+        g = df[df.smoking_status == status]
+        ax.hist(g["rate"], bins=bins, color=STATUS_COLOURS[status],
+                edgecolor="white", linewidth=0.8)
+        ax.axvline(limit, color=_INK, ls="--", lw=1.2)
+        ax.text(0.01, 0.9, f"{STATUS_LABELS[status]}\n{len(g)} cells, "
+                f"{g.patient_id.nunique()} people", transform=ax.transAxes,
+                ha="left", va="top", fontsize=9, color=_INK)
+        ax.set_ylabel("cells", fontsize=9, color=_INK)
+        _tidy(ax)
+    axes[0].text(limit, axes[0].get_ylim()[1] * 0.95, "  near-normal limit",
+                 fontsize=8, color=_INK, va="top")
+    axes[-1].set_xlabel("mutations per cell, per year of age", fontsize=9,
+                        color=_INK)
+    if title:
+        fig.suptitle(title, fontsize=11, color=_INK)
+    fig.tight_layout()
+    return fig
+
+
+def _panel_a(ax, df, table):
+    """(a) extra mutations (beyond age) against years smoked, one dot per person."""
+    for status in STATUS_ORDER:
+        g = table[table.status == status]
+        ax.scatter(g.years_smoked, g.extra_mutations, s=34,
+                   color=STATUS_COLOURS[status], edgecolor="white", linewidth=0.8,
+                   zorder=3)
+    ax.axhline(0, color=_MUTED, lw=0.8)
+    ax.set_xlabel("years smoked", fontsize=9, color=_INK)
+    ax.set_ylabel("extra mutations per cell\n(beyond what age gives)", fontsize=9,
+                  color=_INK)
+
+
+def _panel_b(ax, df, table, rng):
+    """(b) each smoker's share of near-normal cells, current vs ex."""
+    for x, status in enumerate(("current", "ex")):
+        g = table[table.status == status].near_normal_share
+        jitter = rng.uniform(-0.18, 0.18, len(g))
+        ax.scatter(x + jitter, g, s=34, color=STATUS_COLOURS[status],
+                   edgecolor="white", linewidth=0.8, zorder=3)
+        ax.plot([x - 0.3, x + 0.3], [g.mean()] * 2, color=_INK, lw=2, zorder=4)
+    ax.set_xticks([0, 1], ["current", "ex"])
+    ax.set_xlim(-0.6, 1.6)
+    ax.set_ylabel("share of a person's cells\nthat are near-normal", fontsize=9,
+                  color=_INK)
+
+
+def _panel_c(ax, df, table, rng):
+    """(c) every cell of every person: one column per person."""
+    limit = near_normal_limit(df)
+    order = {pid: i for i, pid in enumerate(table.index)}
+    x = df.patient_id.map(order) + rng.uniform(-0.25, 0.25, len(df))
+    ax.scatter(x, df["rate"], s=6, alpha=0.6, linewidths=0,
+               c=df.smoking_status.map(STATUS_COLOURS))
+    ax.axhline(limit, color=_INK, ls="--", lw=1)
+    statuses = table.status.tolist()
+    for i in range(1, len(statuses)):
+        if statuses[i] != statuses[i - 1]:
+            ax.axvline(i - 0.5, color=_RULE, lw=1)
+    ax.set_xticks([])
+    ax.set_xlim(-1, len(table))
+    ax.set_xlabel("one column per person (ordered by age within each group)",
+                  fontsize=9, color=_INK)
+    ax.set_ylabel("mutations per cell,\nper year of age", fontsize=9, color=_INK)
+
+
+PATTERN_TITLES = {
+    "a": "(a) more smoking, more mutations",
+    "b": "(b) near-normal cells in ex-smokers",
+    "c": "(c) cells within one person vary",
+}
+
+
+def plot_pattern_pictures(patients, cohorts, seed=0):
+    """The three patterns as pictures, one row per cohort.
+
+    `cohorts` is a cells table, or a dict {name: cells table}, e.g.
+    {"real data": observed, "base model": sim}. Rows share their axes, so a
+    model can be compared with the data by eye. In (b) and (c) the dashed
+    line / bar is computed from that row's own never-smokers."""
+    import matplotlib.pyplot as plt
+    if isinstance(cohorts, pd.DataFrame):
+        cohorts = {"": cohorts}
+    n = len(cohorts)
+    fig, axes = plt.subplots(n, 3, figsize=(14, 3.2 * n + 0.6), squeeze=False,
+                             sharex="col", sharey="col",
+                             gridspec_kw={"width_ratios": [1, 0.75, 2.1]})
+    for r, (name, cells) in enumerate(cohorts.items()):
+        rng = np.random.default_rng(seed)
+        df = per_cell_table(patients, cells)
+        table = patient_table(patients, cells)
+        _panel_a(axes[r, 0], df, table)
+        _panel_b(axes[r, 1], df, table, rng)
+        _panel_c(axes[r, 2], df, table, rng)
+        for ax in axes[r]:
+            _tidy(ax)
+        if name:
+            axes[r, 0].annotate(name, xy=(-0.42, 0.5), xycoords="axes fraction",
+                                rotation=90, va="center", ha="center",
+                                fontsize=12, fontweight="bold", color=_INK)
+    for ax, key in zip(axes[0], "abc"):
+        ax.set_title(PATTERN_TITLES[key], fontsize=10, color=_INK, loc="left")
+    for ax in axes[:, 1]:
+        ax.set_ylim(bottom=0)
+    fig.tight_layout(rect=(0.02, 0, 1, 1 - 0.45 / (3.2 * n + 0.6)))
+    _status_legend(fig)
+    return fig
+
+
+def plot_patient(patients, cells, patient_id):
+    """Look at one person: their smoking history and every one of their cells."""
+    import matplotlib.pyplot as plt
+    df = per_cell_table(patients, cells)
+    limit, clock = near_normal_limit(df), clock_rate_estimate(df)
+    if patient_id not in set(df.patient_id):
+        raise ValueError(f"no patient {patient_id!r}: IDs run "
+                         f"{patients.patient_id.iloc[0]} to {patients.patient_id.iloc[-1]}")
+    g = df[df.patient_id == patient_id]
+    pt = patients.set_index("patient_id").loc[patient_id]
+    colour = STATUS_COLOURS[pt.smoking_status]
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 3.2),
+                                   gridspec_kw={"width_ratios": [1, 1.4]})
+    # life line
+    ax1.plot([0, pt.sample_age], [0, 0], color=_RULE, lw=3, solid_capstyle="round")
+    if pt.smoking_status != "never":
+        stop = pt.sample_age if pd.isna(pt.quit_age) else pt.quit_age
+        ax1.plot([pt.start_age, stop], [0, 0], color=colour, lw=8,
+                 solid_capstyle="round")
+        ax1.text((pt.start_age + stop) / 2, 0.25, f"smoked {pt.start_age:.0f}–{stop:.0f}",
+                 ha="center", fontsize=9, color=_INK)
+    ax1.plot(pt.sample_age, 0, "o", ms=11, color=colour, mec="white", mew=1.5)
+    ax1.text(pt.sample_age, -0.3, f"sampled at {pt.sample_age:.0f}",
+             ha="center", fontsize=9, color=_INK)
+    ax1.set_xlim(-2, 92)
+    ax1.set_ylim(-0.8, 0.8)
+    ax1.set_yticks([])
+    ax1.set_xlabel("age (years)", fontsize=9, color=_INK)
+    _tidy(ax1)
+    ax1.grid(False)
+    ax1.spines["left"].set_visible(False)
+    ax1.set_title(f"{patient_id}: {STATUS_LABELS[pt.smoking_status][:-1]}",
+                  fontsize=10, color=_INK, loc="left")
+    # cells
+    top = max(g.mutation_count.max(), limit * pt.sample_age) * 1.08
+    ax2.hist(g.mutation_count, bins=np.linspace(0, top, 50), color=colour,
+             edgecolor="white", linewidth=0.8)
+    ax2.set_xlim(0, top)
+    ax2.axvline(clock * pt.sample_age, color=_MUTED, lw=1.5)
+    ax2.axvline(limit * pt.sample_age, color=_INK, ls="--", lw=1.2)
+    ymax = ax2.get_ylim()[1]
+    ax2.text(clock * pt.sample_age, ymax * 0.97, "age alone  ", ha="right",
+             va="top", fontsize=8, color=_MUTED)
+    ax2.text(limit * pt.sample_age, ymax * 0.85, "  near-normal limit", ha="left",
+             va="top", fontsize=8, color=_INK)
+    near = (g.rate <= limit).mean()
+    ax2.set_title(f"{len(g)} cells · mean {g.mutation_count.mean():.0f} · "
+                  f"spread {g.mutation_count.std() / g.mutation_count.mean():.2f} · "
+                  f"near-normal {near:.0%}", fontsize=10, color=_INK, loc="left")
+    ax2.set_xlabel("mutations per cell", fontsize=9, color=_INK)
+    ax2.set_ylabel("cells", fontsize=9, color=_INK)
+    _tidy(ax2)
     fig.tight_layout()
     return fig
 
