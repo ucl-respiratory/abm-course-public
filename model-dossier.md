@@ -257,7 +257,7 @@ things did it leave out that you kept?
 
 ## 4. ODD: the model's specification
 
-> **When:** 4.1 after Session 2 (homework); 4.2 in Session 3, Practical 1; 4.3 in
+> **When:** 4.1 after Session 2 (homework); 4.2 after Session 3 (homework); 4.3 in
 > Session 3, Practical 2.
 > **Length:** 4.1 about half a page; 4.2 and 4.3 list *changes only*.
 
@@ -298,7 +298,7 @@ twice in Session 2, against its ODD and against NetLogo.
 - Your docking result: did the Python model agree with NetLogo? On which output?
   > 
 
-### 4.2 Layer 2: adding smoking and sequencing (Session 3, Practical 1)
+### 4.2 Layer 2: adding smoking and sequencing (after Session 3)
 
 **The model at this point.** `smoking_model.py` with no extra mechanisms (the
 "base model"). It is layer 1 turned into one person's airway: ticks become years,

@@ -328,12 +328,12 @@ def _panel_c(ax, df, table, rng):
 
 PATTERN_TITLES = {
     "a": "(a) more smoking, more mutations",
-    "b": "(b) near-normal cells in ex-smokers",
+    "b": "(b) near-normal cells",
     "c": "(c) cells within one person vary",
 }
 
 
-def plot_pattern_pictures(patients, cohorts, seed=0):
+def plot_pattern_pictures(patients, cohorts, seed=0, figsize=None):
     """The three patterns as pictures, one row per cohort.
 
     `cohorts` is a cells table, or a dict {name: cells table}, e.g.
@@ -344,7 +344,8 @@ def plot_pattern_pictures(patients, cohorts, seed=0):
     if isinstance(cohorts, pd.DataFrame):
         cohorts = {"": cohorts}
     n = len(cohorts)
-    fig, axes = plt.subplots(n, 3, figsize=(14, 3.2 * n + 0.6), squeeze=False,
+    fig, axes = plt.subplots(n, 3, figsize=figsize or (14, 3.2 * n + 0.6),
+                             squeeze=False,
                              sharex="col", sharey="col",
                              gridspec_kw={"width_ratios": [1, 0.75, 2.1]})
     for r, (name, cells) in enumerate(cohorts.items()):
@@ -357,14 +358,15 @@ def plot_pattern_pictures(patients, cohorts, seed=0):
         for ax in axes[r]:
             _tidy(ax)
         if name:
-            axes[r, 0].annotate(name, xy=(-0.42, 0.5), xycoords="axes fraction",
+            label_x = -0.42 * 14 / fig.get_figwidth()    # clear of the y label
+            axes[r, 0].annotate(name, xy=(label_x, 0.5), xycoords="axes fraction",
                                 rotation=90, va="center", ha="center",
                                 fontsize=12, fontweight="bold", color=_INK)
     for ax, key in zip(axes[0], "abc"):
         ax.set_title(PATTERN_TITLES[key], fontsize=10, color=_INK, loc="left")
     for ax in axes[:, 1]:
         ax.set_ylim(bottom=0)
-    fig.tight_layout(rect=(0.02, 0, 1, 1 - 0.45 / (3.2 * n + 0.6)))
+    fig.tight_layout(rect=(0.02, 0, 1, 1 - 0.45 / fig.get_figheight()))
     _status_legend(fig)
     return fig
 
@@ -474,7 +476,8 @@ def plot_tissue(model, ax=None, title=None, vmax=None):
     """Picture of one simulated airway at the end of a run: each square is a
     site, coloured by the true mutation count of the cell on it (white = empty).
     Near-normal cells are marked with a white dot; reservoir stem cells (if
-    the mechanism is on) with a black square outline."""
+    the mechanism is on) with a black square outline; protected regions (if
+    that mechanism is on) with a teal border."""
     import matplotlib.pyplot as plt
     ax = ax or plt.gca()
     w, h = model.grid.width, model.grid.height
@@ -494,6 +497,15 @@ def plot_tissue(model, ax=None, title=None, vmax=None):
         if a.reservoir:
             ax.add_patch(plt.Rectangle((x - 0.5, y - 0.5), 1, 1, fill=False,
                                        ec="black", lw=1.5))
+    protected = getattr(model, "protected_sites", frozenset())
+    for x, y in protected:                  # draw only the patches' outer edges
+        for dx, dy, seg in [(-1, 0, ([x - .5, x - .5], [y - .5, y + .5])),
+                            (1, 0, ([x + .5, x + .5], [y - .5, y + .5])),
+                            (0, -1, ([x - .5, x + .5], [y - .5, y - .5])),
+                            (0, 1, ([x - .5, x + .5], [y + .5, y + .5]))]:
+            if (x + dx, y + dy) not in protected:
+                ax.plot(*seg, color=STATUS_COLOURS["never"], lw=2.2,
+                        solid_capstyle="round")
     ax.set_xticks([])
     ax.set_yticks([])
     ax.set_title(title or f"near-normal share {model.near_normal_fraction():.2f}",

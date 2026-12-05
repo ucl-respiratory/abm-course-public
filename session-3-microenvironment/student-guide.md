@@ -69,13 +69,11 @@ The notebook has all the steps. In brief:
 1. Meet the data: the 42 people's smoking histories, every cell's mutation count,
    one person at a time, and a table you can sort. Then find patterns (a)–(c) in
    three pictures.
-2. Fill in a short table of what changed since Session 2 (five blanks; no code
-   reading needed).
-3. Sanity check: why does a never-smoker gain about 18 *observed* mutations a year,
+2. Sanity check: why does a never-smoker gain about 18 *observed* mutations a year,
    not 20?
-4. Run all 42 patients through the model and draw the same three pictures under the
+3. Run all 42 patients through the model and draw the same three pictures under the
    data's. What looks different?
-5. Test the three patterns with numbers and a chart. Which fail, and why?
+4. Test the three patterns with numbers and a chart. Which fail, and why?
 
 **P2 — Earn your mechanism (groups).**
 
@@ -108,7 +106,7 @@ You test against these all session:
 
 📒 **Dossier:**
 
-- **Section 4.2** (P1 table) and **4.3** (your mechanism).
+- **Section 4.2** (the ODD changes, after the session) and **4.3** (your mechanism).
 - **Section 5:** your columns, plus the other groups' columns from P3.
 - **Section 3:** revise your abstraction with the levels table (gene, cell, clone,
   patient, cohort: which does the model simulate, and which does it summarise?).

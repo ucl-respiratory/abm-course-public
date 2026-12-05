@@ -37,6 +37,18 @@ OPTIONAL MECHANISMS (switch on with `mechanisms=`; the Session-3 candidates)
 * "immune"       - immune surveillance: every non-reservoir cell is removed
                    each year with probability immune_rate * burden / 1000
                    (more mutations -> more neoantigens -> more visible).
+                   While smoking, that probability is multiplied by
+                   smoking_immune_coeff (default 1: smoking makes no
+                   difference; 0: smoking switches surveillance off, as in
+                   Selway-Clarke et al. 2025, where smoking suppresses it).
+* "protected"    - protected regions: a few square patches of the tissue
+                   (protected_fraction of the sites, in patches of
+                   protected_patch_size x protected_patch_size) feel only
+                   protected_exposure of smoking's effects: fewer smoking
+                   mutations and less smoke toxicity. Protection belongs to
+                   the SITE, not the cell: a daughter that lands outside a
+                   patch is fully exposed from then on. Like a field, it makes
+                   a cell's fate depend on where it sits.
 
 OBSERVATION MODEL
 -----------------
@@ -54,7 +66,7 @@ Mesa 3.x notes: agents take only `model` in the constructor; scheduling is
 import numpy as np
 import mesa
 
-MECHANISMS = ("fitness_cost", "reservoir", "immune")
+MECHANISMS = ("fitness_cost", "reservoir", "immune", "protected")
 
 DEFAULT_PARAMS = dict(
     # tissue turnover (per year)
@@ -74,6 +86,11 @@ DEFAULT_PARAMS = dict(
     reservoir_division_rate=0.20,
     # mechanism: immune
     immune_rate=0.05,
+    smoking_immune_coeff=1.0,
+    # mechanism: protected
+    protected_fraction=0.10,
+    protected_exposure=0.05,
+    protected_patch_size=4,
     # observation model
     detection_sensitivity=0.9,
 )
@@ -97,15 +114,24 @@ class BasalCell(mesa.Agent):
         smoke_rate = p["smoke_mutation_rate"] if m.smoking else 0.0
         if self.reservoir:
             smoke_rate *= p["reservoir_exposure"]
+        sheltered = m.smoking and self.pos in m.protected_sites
+        if sheltered:
+            smoke_rate *= p["protected_exposure"]
         self.burden += int(m.rng.poisson(p["clock_rate"] + smoke_rate))
 
         # RULE 2 - DIE (reservoir stem cells are long-lived and protected)
         if not self.reservoir:
             death = p["death_rate"]
             if m.smoking and not self.driver:
-                death *= p["smoke_toxicity"]
+                toxicity = p["smoke_toxicity"]
+                if sheltered:
+                    toxicity = 1.0 + (toxicity - 1.0) * p["protected_exposure"]
+                death *= toxicity
             if "immune" in m.mechanisms:
-                death += p["immune_rate"] * self.burden / 1000.0
+                immune = p["immune_rate"] * self.burden / 1000.0
+                if m.smoking:
+                    immune *= p["smoking_immune_coeff"]
+                death += immune
             if self.random.random() < death:
                 m.grid.remove_agent(self)
                 self.remove()
@@ -157,6 +183,8 @@ class AirwayModel(mesa.Model):
         self.age = 0
 
         self.grid = mesa.space.SingleGrid(width, height, torus=True)
+        self.protected_sites = (self._place_patches(width, height)
+                                if "protected" in self.mechanisms else frozenset())
         for x in range(width):
             for y in range(height):
                 is_res = ("reservoir" in self.mechanisms and
@@ -171,6 +199,23 @@ class AirwayModel(mesa.Model):
             "near_normal_fraction": lambda m: m.near_normal_fraction(),
             "mean_burden": lambda m: float(np.mean([a.burden for a in m.agents])),
         })
+
+    def _place_patches(self, width, height):
+        """Square patches at random, not overlapping, covering about
+        protected_fraction of the sites. Returns the set of protected sites."""
+        size = int(self.p["protected_patch_size"])
+        n_patches = max(1, round(self.p["protected_fraction"] * width * height
+                                 / size ** 2))
+        sites = set()
+        for _ in range(1000 * n_patches):
+            if len(sites) >= n_patches * size ** 2:
+                break
+            x0, y0 = self.random.randrange(width), self.random.randrange(height)
+            patch = {((x0 + dx) % width, (y0 + dy) % height)
+                     for dx in range(size) for dy in range(size)}
+            if not patch & sites:
+                sites |= patch
+        return frozenset(sites)
 
     # --- smoking history ---------------------------------------------------
     @property
