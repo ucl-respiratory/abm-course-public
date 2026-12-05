@@ -47,6 +47,26 @@ def _age_or_none(x):
 # --------------------------------------------------------------------------
 # Simulating a cohort
 # --------------------------------------------------------------------------
+# The course's version of a mechanism, where it differs from the model's defaults.
+# Session 3 (lecture and notebook) uses these; the hidden cohort and Session 5 use
+# the model's defaults, in which the immune response is never switched off.
+COURSE_SETTINGS = {
+    # stronger, and switched off while smoking (smoking suppresses immunity)
+    "immune": {"immune_rate": 0.10, "smoking_immune_coeff": 0.0},
+}
+
+
+def course_params(mechanisms, **params):
+    """Parameters for these mechanisms: the course settings (COURSE_SETTINGS),
+    then any params given, which win. Pass the result on to simulate_cohort or
+    simulate_patient."""
+    out = {}
+    for m in mechanisms:
+        out.update(COURSE_SETTINGS.get(m, {}))
+    out.update(params)
+    return out
+
+
 def simulate_cohort(patients, mechanisms=(), seed=0, **params):
     """Simulate every patient once, with their own smoking history and the
     same number of sampled cells. Returns a cells table in the data format."""
@@ -182,6 +202,13 @@ def patient_table(patients, cells):
     per_year (mean / age), extra_mutations (mean minus what age alone gives),
     spread (SD / mean of their cells), near_normal_share (blank for
     never-smokers, since the near-normal limit is defined from them)."""
+    return _patient_frame(patients, cells).round(
+        {"mean_mutations": 0, "per_year": 1, "extra_mutations": 0,
+         "spread": 3, "near_normal_share": 2})
+
+
+def _patient_frame(patients, cells):
+    """patient_table without the rounding (used for the pattern measures)."""
     df = per_cell_table(patients, cells)
     df["near_normal"] = df["rate"] <= near_normal_limit(df)
     clock = clock_rate_estimate(df)
@@ -200,8 +227,67 @@ def patient_table(patients, cells):
     cols = ["status", "age", "years_smoked", "years_since_quit", "cells",
             "mean_mutations", "per_year", "extra_mutations", "spread",
             "near_normal_share"]
-    return t[cols].round({"mean_mutations": 0, "per_year": 1, "extra_mutations": 0,
-                          "spread": 3, "near_normal_share": 2})
+    return t[cols]
+
+
+# --------------------------------------------------------------------------
+# Loss functions: one number per pattern, then how far the model is from the data
+# --------------------------------------------------------------------------
+# Each pattern picture is reduced to the number(s) that capture it, computed in
+# exactly the same way for the data and for a model:
+#   (a) correlation between years smoked and extra mutations, over smokers
+#       (current and ex) in panel (a). Never-smokers all sit at (0, 0), which
+#       would push every model's correlation towards 1. Not "the higher the
+#       better": the model should match the data's value, and a model whose dots
+#       lie on a perfect line (1.00) is too clean.
+#   (b) the mean near-normal share of ex-smokers minus that of current smokers
+#       (the gap between the two black lines in panel (b)).
+#   (c) spread within a person (SD / mean of their cells), averaged over the
+#       people in each group: never, current and ex. Three numbers for one
+#       pattern. Never-smokers are the control: their spread is measurement noise.
+MEASURES = [
+    ("a_correlation", "(a)", "correlation: years smoked vs extra mutations"),
+    ("b_ex_minus_current", "(b)", "near-normal share: ex minus current smokers"),
+    ("c_spread_never", "(c)", "spread within a person: never-smokers"),
+    ("c_spread_current", "(c)", "spread within a person: current smokers"),
+    ("c_spread_ex", "(c)", "spread within a person: ex-smokers"),
+]
+
+
+def pattern_measures(patients, cells):
+    """The numbers that capture patterns (a), (b) and (c), as a pandas Series
+    (see MEASURES). Computed from observable quantities only."""
+    t = _patient_frame(patients, cells)
+    smokers = t[t.status != "never"]
+    s = {"a_correlation": float(np.corrcoef(smokers.years_smoked,
+                                            smokers.extra_mutations)[0, 1])}
+    share = t.groupby("status").near_normal_share.mean()
+    s["b_ex_minus_current"] = float(share["ex"] - share["current"])
+    spread = t.groupby("status").spread.mean()
+    for status in STATUS_ORDER:
+        s[f"c_spread_{status}"] = float(spread[status])
+    return pd.Series(s)
+
+
+def pattern_losses(measures):
+    """How far each model is from the data, one loss per pattern.
+
+    `measures` is a DataFrame of pattern_measures with a "data" column and one
+    column per model. Each measure's loss is its distance from the data as a
+    fraction of the data's value, |model - data| / |data|: 0 is a perfect match,
+    1 is "off by the whole size of the data's value". A pattern with several
+    measures, like (c), gets the mean of their losses."""
+    models = [c for c in measures.columns if c != "data"]
+    each = measures[models].sub(measures["data"], axis=0).abs() \
+        .div(measures["data"].abs(), axis=0)
+    pattern = pd.Series({key: pat for key, pat, _ in MEASURES})
+    return each.groupby(pattern.reindex(each.index)).mean()
+
+
+def measures_table(measures):
+    """pattern_measures with readable row labels, for printing."""
+    labels = {key: f"{pat} {label}" for key, pat, label in MEASURES}
+    return measures.rename(index=labels)
 
 
 def _tidy(ax):
@@ -427,25 +513,17 @@ def plot_patient(patients, cells, patient_id):
     return fig
 
 
-# The four numbers that test patterns (a)-(c), with plain-English labels.
-PATTERN_ROWS = [
-    ("current_rate", "(a) current smokers:\nmutations per year"),
-    ("ex_near_normal", "(b) ex-smokers:\nshare of near-normal cells"),
-    ("ex_within_cv", "(c) ex-smokers:\nspread within a person"),
-    ("current_within_cv", "(c) current smokers:\nspread within a person"),
-]
 _DATA_INK, _BASE_GREY = "#361A54", "#8A8F98"
 _MODEL_COLOURS = ["#993AFF", "#D9622B", "#009E8A", "#3A7BD5"]   # fixed order
 
 
-def plot_patterns(results):
-    """Data against each model, one small panel per pattern number.
-
-    `results` is a DataFrame of summary statistics with a "data" column and one
-    column per model (e.g. "base", "mine"). The dark dashed line in each panel
-    is the data: the closer a bar gets to it, the better that model does."""
-    import matplotlib.pyplot as plt
-    models = [c for c in results.columns if c != "data"]
+def _model_colours(models):
+    """Base model grey (the reference), then the fixed categorical order. With
+    more models than colours, every non-base bar gets the first colour (never
+    cycled): the axis labels say which bar is which."""
+    others = [m for m in models if m != "base"]
+    if len(others) > len(_MODEL_COLOURS):
+        return [_BASE_GREY if m == "base" else _MODEL_COLOURS[0] for m in models]
     colours, k = [], 0
     for m in models:
         if m == "base":
@@ -453,22 +531,64 @@ def plot_patterns(results):
         else:
             colours.append(_MODEL_COLOURS[k % len(_MODEL_COLOURS)])
             k += 1
-    fig, axes = plt.subplots(1, len(PATTERN_ROWS),
-                             figsize=(3.2 * len(PATTERN_ROWS), 3.4))
-    for ax, (row, label) in zip(axes, PATTERN_ROWS):
-        target = results.loc[row, "data"]
-        values = [results.loc[row, m] for m in models]
-        ax.bar(range(len(models)), values, color=colours, width=0.6)
-        ax.axhline(target, color=_DATA_INK, ls="--", lw=2, label="real data")
-        ax.set_xlim(-0.7, max(len(models), 3) - 0.3)     # keep bars narrow
-        ax.set_xticks(range(len(models)), models, rotation=30, ha="right")
-        ax.set_title(label, fontsize=10)
+    return colours
+
+
+def _bars(ax, models, values, colours, title):
+    ax.bar(range(len(models)), values, color=colours, width=0.6, zorder=3)
+    ax.set_xlim(-0.7, max(len(models), 3) - 0.3)        # keep bars narrow
+    ax.set_xticks(range(len(models)), models, rotation=30, ha="right")
+    ax.set_title(title, fontsize=10, color=_INK)
+    _tidy(ax)
+
+
+def plot_patterns(measures):
+    """Data against each model, one small panel per pattern measure.
+
+    `measures` is a DataFrame of pattern_measures with a "data" column and one
+    column per model (e.g. "base", "mine"). The dark dashed line in each panel
+    is the data: a model matches when its bar reaches the line, no further."""
+    import matplotlib.pyplot as plt
+    models = [c for c in measures.columns if c != "data"]
+    colours = _model_colours(models)
+    fig, axes = plt.subplots(1, len(MEASURES), figsize=(3.0 * len(MEASURES), 3.5))
+    for ax, (row, pat, label) in zip(axes, MEASURES):
+        target = measures.loc[row, "data"]
+        values = [measures.loc[row, m] for m in models]
+        _bars(ax, models, values, colours, f"{pat} " + label.replace(": ", ":\n"))
+        ax.axhline(target, color=_DATA_INK, ls="--", lw=2, label="real data", zorder=4)
         ax.set_ylim(0, max(values + [target]) * 1.25 or 1)
-        for side in ("top", "right"):
-            ax.spines[side].set_visible(False)
     fig.legend(*axes[0].get_legend_handles_labels(), loc="upper right",
                frameon=False, fontsize=9)
-    fig.tight_layout(rect=(0, 0, 0.93, 1))
+    fig.tight_layout(rect=(0, 0, 0.94, 1))
+    return fig
+
+
+def plot_losses(losses):
+    """One panel per pattern: each model's loss. Lower is better; 0 = matches."""
+    import matplotlib.pyplot as plt
+    models = list(losses.columns)
+    colours = _model_colours(models)
+    width = max(3.4, 0.55 * len(models) + 1.2)
+    if len(models) <= 6:                    # side by side
+        fig, axes = plt.subplots(1, len(losses), figsize=(width * len(losses), 3.5),
+                                 sharey=True)
+    else:                                   # many models: one row per pattern
+        fig, axes = plt.subplots(len(losses), 1, figsize=(width, 3.0 * len(losses)),
+                                 sharey=True)
+    titles = {"(a)": "(a) more smoking, more mutations",
+              "(b)": "(b) near-normal cells after quitting",
+              "(c)": "(c) cells within one person vary"}
+    for ax, pat in zip(axes, losses.index):
+        values = losses.loc[pat].tolist()
+        _bars(ax, models, values, colours, titles.get(pat, pat))
+        for x, v in enumerate(values):
+            ax.text(x, v, f"{v:.2f}", ha="center", va="bottom", fontsize=8, color=_INK)
+    for ax in (axes if len(models) > 6 else axes[:1]):
+        ax.set_ylabel("loss: |model - data| / data\n(0 = matches the data)",
+                      fontsize=9, color=_INK)
+    axes[0].set_ylim(0, max(1.05, float(np.nanmax(losses.values)) * 1.15))
+    fig.tight_layout()
     return fig
 
 

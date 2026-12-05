@@ -73,7 +73,11 @@ The notebook has all the steps. In brief:
    not 20?
 3. Run all 42 patients through the model and draw the same three pictures under the
    data's. What looks different?
-4. Test the three patterns with numbers and a chart. Which fail, and why?
+4. Loss functions: turn each pattern into a number, computed the same way for the
+   data and the model, then measure how far the model is from the data. Which
+   patterns fail, by how much, and why?
+5. Score three ideas from the lecture (protected regions, an immune response,
+   both) with the same loss functions.
 
 **P2 — Earn your mechanism (groups).**
 
@@ -82,8 +86,9 @@ The notebook has all the steps. In brief:
 2. Change one word to switch it on. Look at one ex-smoker's airway with and without
    it.
 3. Re-test the whole cohort: the three pictures again, now with your mechanism's
-   row, then the numbers. Optional: turn one dial (a parameter) and re-test.
-4. Count the price, and write your group's line on the board.
+   row, then its losses (`score`). Optional: turn one dial (a parameter) and re-test.
+4. Pair your mechanism with another and score the pair. Does it beat both alone?
+5. Count the price, and write your group's line on the board.
 
 **P3 — Complexity budget (whole class).** Each reporter reads out their group's
 line. Did more than one mechanism help? Can the patterns tell them apart? What data
