@@ -2,61 +2,79 @@
 
 **Fitting a model to data, and what the fit can't tell you**
 
-Python. Open `workshop.ipynb` in this folder. The notebook has every task and the
-code; this guide tells you what each part is for, what to aim for, and where to look
-if you're stuck. Formative, no marks. A PGTA is circulating.
+Python. Open `workshop.ipynb` in this folder. The notebook has every task and all
+the code; this guide tells you what each part is for, what to aim for, and where to
+look if you're stuck. Formative, no marks. A PGTA is circulating.
 
-**Why today matters.** Last week every parameter of the smoking model was a guess.
-Today you fit two of them to the synthetic cohort:
+## What we are doing, and why
 
-- `clock_rate`: mutations per cell per year, for everyone;
-- `smoke_mutation_rate`: extra mutations per cell per year while smoking.
+Last week's smoking model has two numbers that control how fast mutations build up
+in airway cells:
 
-The model has no likelihood (no formula for "the probability of these data given
-these parameters"), so you'll use **ABC** (approximate Bayesian computation): run the
-model many times, and keep the parameter values whose output looks like the data.
-Then you'll find what the fit can't tell you.
+- `clock_rate`: mutations a cell gains per year of life, smoker or not;
+- `smoke_mutation_rate`: *extra* mutations it gains per year of smoking.
 
-**Why a pre-computed sweep?** One simulated cohort takes about 2 seconds, and ABC
-needs thousands. `data/smoking_sweep.csv` holds 2,000 cohorts already simulated,
-with parameters spread over the prior (clock 10–35, smoking 20–110).
+Last week we guessed them. Today we **work them out from the data** (the synthetic
+cohort: 42 people, 1,622 cells). The method: **try lots of values, simulate the
+cohort with each, and keep the values whose simulated cohort looks like the real
+one.** That is ABC (approximate Bayesian computation). The values you keep are the
+answer, and their spread is the uncertainty.
 
-| | Practical | Time | What you come away with |
+Why bother? A fitted value with uncertainty is a measurement ("smoking adds about
+*x* mutations per cell per year"). Fitting also shows what the data *can't* tell
+you, and once the parameters are as good as they can be, any remaining mismatch is
+the model's fault, not the parameters'.
+
+**You won't write any algorithm code.** Every cell runs as it is. Your job is to
+**predict, run, change the values marked `# change me`, and explain what you see.**
+
+| | Practical | Time | Question it answers |
 |---|---|---|---|
-| P1 | Which summaries carry information? | 10 min | The numbers worth fitting on, and why |
-| P2 | ABC by hand | 20 min | A fit with uncertainty, and evidence the method works |
-| P3 | The identifiability ridge | 10 min | What the data can't tell apart, and what would fix it |
-| P4 | Check the model, not just the fit | 5 min | Whether the fitted model actually reproduces the data |
+| P1 | Which summaries are worth comparing? | 10 min | Which numbers can tell us about the smoking rate? |
+| P2 | ABC, step by step | 20 min | What values fit the data, and can we trust the method? |
+| P3 | Can the data pin both parameters down? | 10 min | What can't the data tell apart? |
+| P4 | Is the model itself right? | 5 min | Does the fitted model reproduce *all* the data? |
 
 **Predict before you run.** Wherever the notebook shows 🔮, write your prediction in
 your dossier's prediction log first.
 
-**Run the first code cell** (imports and data). It prints the observed summaries,
-which you met last week.
+---
+
+## Before P1: the summaries
+
+The notebook boils the data down to eight numbers (summary statistics), and every
+simulation is boiled down the same way. Three kinds:
+
+- **Rate**: a person's average mutations per cell divided by their age, i.e.
+  mutations per year. `current_rate` is the average over current smokers.
+- **CV** (coefficient of variation): how different one person's cells are from each
+  other, as SD ÷ mean. A CV of 0.10 means a typical cell is about 10% away from that
+  person's average.
+- **Near-normal share**: the fraction of cells that look like a never-smoker's. This
+  is last week's ex-smoker pattern.
+
+The picture of six people shows both at once: the height of each bar is the rate,
+and the spread of the dots is the CV.
 
 ---
 
-## P1 — Which summaries carry information? (10 min)
+## P1 — Which summaries are worth comparing? (10 min)
 
-**Why.** ABC compares data and simulation through a few summary numbers. A summary
-is only useful if it changes **more when the parameters change** than when you just
-re-run the model.
+**What.** Simulate the cohort 4 times at smoking rate 40 and 4 times at 60, and see
+which summaries react.
 
-**Steps**
+**Why.** ABC learns about a parameter only through the summaries. A summary helps
+only if changing the parameter moves it more than simply re-running the model does.
 
-1. 🔮 Predict which summary has the best signal-to-noise for the smoking rate, and
-   which the worst.
-2. Run the comparison cell (about 15 s). It simulates the cohort three times at
-   smoking 60 and three times at smoking 40, and compares **signal** (how far apart
-   the two settings are) with **noise** (spread between re-runs).
-3. Answer the questions under the table.
-4. **Your turn:** write `my_summary`, one number for *how much does smoking add?*,
-   using only smoking status, ages and mutation counts. `per_cell_table` gives you a
-   table with one row per cell, including `rate` (mutations per year of age) and
-   `smoking_years`.
+**Reading the plot.** One panel per summary. Grey dots are the individual runs; the
+dark point and bar are the average ±2 SD (where a re-run would land). **Bars clearly
+apart: the summary picks up the change. Bars overlapping: the change is lost in the
+noise.** Each panel has its own vertical scale.
 
-**Stuck on `my_summary`?** Start simple: the mean `rate` of current smokers minus
-the mean `rate` of never-smokers. It must return a single number.
+1. 🔮 Predict which summaries will move and which won't.
+2. Run the cell (about 20 s) and answer the questions under the plot.
+3. **Your turn:** the `my_summary` cell already works (current smokers' rate minus
+   never-smokers'). Run it, then change its `return` line to try your own idea.
 
 **You're done when** you can say which summaries respond to smoking, which never
 move, and why.
@@ -65,75 +83,59 @@ move, and why.
 
 ---
 
-## P2 — ABC by hand (20 min)
+## P2 — ABC, step by step (20 min)
 
-**Why.** You'll build ABC from scratch on a coin, where you know the answer, then use
-the same idea on the model. And before trusting it on the real data, you'll check it
-can recover parameters you chose yourself.
+**What.** Find the values of the two parameters whose simulated cohorts look like
+the data.
 
-### (0) The coin (≈5 min)
+**(a) The coin (≈5 min).** A coin gives 7 heads in 10 tosses. The cell guesses the
+bias *p* 200,000 times, simulates 10 tosses for each guess, and keeps the guesses
+that gave 7 heads. The left plot shows the guesses and the heads they produced; the
+right plot shows the kept guesses (the posterior). 🔮 Then change the data to 70
+heads in 100 tosses: what happens to the spread, and to how many guesses are kept?
 
-A coin gives 7 heads in 10 tosses. What is its bias? Fill in the three lines:
+**(b) The same idea on the model (≈7 min).** Five short steps, each with its own
+cell and picture:
 
-- draw *p* many times from the prior (uniform between 0 and 1);
-- for each *p*, simulate 10 tosses (how many heads?);
-- keep the *p* values that gave exactly 7.
+1. the guesses: 2,000 cohorts simulated in advance (`sweep`), each with different
+   parameter values;
+2. the distance of each simulated cohort from the data, on two summaries;
+3. keep the closest 2%;
+4. see what was kept: near the data on the left, and the parameter values that made
+   them on the right;
+5. the answer: the kept values against all the guesses.
 
-**Stuck?** `rng.uniform`, `rng.binomial`, and boolean indexing (`p[heads == 7]`).
+Then one cell wraps steps 2–5 into `abc` and `show`, so the rest of the session is
+one line per fit. You don't need to edit them.
 
-🔮 Then change it to 70 heads in 100 tosses. What happens to the posterior, and to
-how many draws are kept?
-
-### (1) Write `abc` (≈5 min)
-
-Three changes from the coin: compare **summaries**, not raw data; keep runs
-**within a tolerance**, not exactly equal; and use the sweep instead of simulating
-on the spot. Three TODOs:
-
-1. Standardised differences: for each summary, (sweep − target) ÷ that summary's
-   standard deviation across the sweep. This stops a summary dominating just because
-   its numbers are bigger.
-2. Distance: the square root of the weighted sum of squares, one number per run.
-3. Keep the runs whose distance is within the closest `keep` fraction
-   (`distance.quantile(keep)`).
-
-### (2) Recovery check (≈3 min)
-
-Make fake data at values you choose, fit it, and see whether you get them back.
-
-🔮 How close will you get? Which parameter will be recovered better?
-
-Try a second pair of values. **This is how you earn the right to trust a method.**
+**(c) Recovery check (≈4 min).** With real data you never know the truth, so test
+ABC on fake data made with values you chose. Change `CHOSEN`, run, and see whether
+the purple covers your star. 🔮 Which parameter comes back more precisely? Try a
+second pair.
 
 📒 **Dossier §7:** the recovery table.
 
-### (3) Fit the synthetic cohort (≈3 min)
-
-Same function, real target. Compare each posterior with its prior: if they look
-alike, the data said nothing about that parameter.
-
-### (4) Tolerance (≈4 min)
-
-🔮 What happens to the estimate and its uncertainty as you keep fewer runs?
+**(d) How close is close enough? (≈4 min)** Keep the closest 5%, 2% and 0.5%.
+🔮 What happens to the estimate and its "±"?
 
 **You're done when** you have a fit with uncertainty, a successful recovery check,
-and an answer to "why doesn't a smaller tolerance just keep getting better?"
+and an answer to "why doesn't keeping fewer just keep getting better?"
 
-📒 **Dossier §7:** your fit, with uncertainty and the tolerance used.
+📒 **Dossier §7:** your fit, with uncertainty and the fraction kept.
 
 ---
 
-## P3 — The identifiability ridge (10 min)
+## P3 — Can the data pin both parameters down? (10 min)
 
-**Why.** A fit can look precise and still not pin down the parameters separately.
-Seeing it happen in your own model is the best way to learn to look for it.
+**What.** Fit again on current smokers only (leave out `never_rate`).
 
-For a smoker, roughly: burden ≈ clock × age + smoking rate × years smoked.
+**Why.** A fit can look good and still not tell the two parameters apart.
 
-1. 🔮 Fit on **current smokers only**. What shape will the accepted runs make in
-   parameter space? Write it down, then run.
+For a smoker, roughly: mutations ≈ clock rate × age + smoking rate × years smoked.
+
+1. 🔮 What shape will the kept guesses make? Write it down, then run.
 2. Answer the four questions in the notebook.
-3. Put `never_rate` back. What happens?
+3. Add `"never_rate"` back to the list and re-run. What happens?
 
 **You're done when** you can explain the shape in one sentence, and say which data
 break it.
@@ -142,21 +144,23 @@ break it.
 
 ---
 
-## P4 — Check the model, not just the fit (5 min)
+## P4 — Is the model itself right? (5 min)
 
-**Why.** ABC always returns an answer, even for the wrong model. A **posterior
-predictive check** simulates from the fitted parameters and compares *everything*
-with the data, including what you didn't fit on.
+**What.** Simulate new cohorts from the fitted parameters and compare with *all*
+the data, including the ex-smokers, which we didn't fit on.
 
-1. 🔮 The fit used never- and current smokers. Will the fitted model reproduce the
-   ex-smokers? Run the check (about 20 s).
-2. 🔮 Then add ex-smokers to the fit with weights 0, 1 and 4. What happens to the
+**Why.** ABC always returns an answer, even for the wrong model. It finds the best
+values *for this model*; whether the model can match the data at all is a separate
+question.
+
+1. 🔮 Will the fitted model get the ex-smokers right? Run the check (about 20 s).
+2. 🔮 Then count ex-smokers in the fit with weights 0, 1 and 4. What happens to the
    smoking rate?
 3. Is the failure a problem with the **parameters** or with the **model**? How do
    you know?
 
 **You're done when** you can say whether the fitted base model is good enough, and
-what that means for the parameter estimates.
+what that means for the fitted values.
 
 📒 **Dossier §7:** model check. Copy the conclusion into the **Session 4 update of
 §5**.

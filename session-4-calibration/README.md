@@ -34,8 +34,9 @@ jupyter notebook workshop.ipynb
 
 The 2,000-cohort sweep is **pre-computed** (`data/smoking_sweep.csv`), so nothing
 heavy runs on your laptop. A few cells simulate a handful of cohorts live (about 2 s
-each). Cells marked **TODO** are yours to write: your own summary in P1, the coin
-in P2 and the `abc` function.
+each). You won't write any algorithm code: every cell runs as given, and you
+predict, change the values marked `# change me`, and interpret. The one open-ended
+cell is `my_summary` in P1, which already works and invites your own idea.
 
 ## What's here
 
