@@ -34,6 +34,7 @@ the model's fault, not the parameters'.
 | P2 | ABC, step by step | 20 min | What values fit the data, and can we trust the method? |
 | P3 | Can the data pin both parameters down? | 10 min | What can't the data tell apart? |
 | P4 | Is the model itself right? | 5 min | Does the fitted model reproduce *all* the data? |
+| P5 | Which model made the data? | 10 min | Can a classifier tell the models apart, and which one does it pick? |
 
 **Predict before you run.** Wherever the notebook shows 🔮, write your prediction in
 your dossier's prediction log first.
@@ -167,13 +168,45 @@ what that means for the fitted values.
 
 ---
 
+## P5 — Which model made the data? A classifier (10 min)
+
+**What.** Choose between *models* rather than parameter values. Simulate runs from
+each model, so you know which model made each run; train a classifier to guess the
+model from the summaries; test it on runs it hasn't seen; and only then ask it about
+the data.
+
+**Why.** It's the method of Selway-Clarke et al. (2025), the study we work through
+next week. ABC can also choose between models, but with many summaries it needs
+huge numbers of runs and you have to choose the weights yourself; a classifier
+learns which summaries matter.
+
+**(a) The coin (≈4 min).** Fair coin (*p* = 0.5) or biased (*p* = 0.7)? 🔮 What
+probability will the classifier give the biased coin for 7 heads in 10? Compare its
+answer with the ABC share printed underneath, then change the data to 70 heads in
+100 tosses.
+
+**(b) Our model (≈6 min).** 150 pre-simulated cohorts from each of three models:
+**A** is the base model you fitted in P2–P4; **B** and **C** each add one of last
+week's recovery mechanisms (which ones is next week's story). 🔮 Run A against B,
+then change `PAIR` to A against C.
+
+**Reading the output.** First the **accuracy on runs it hadn't seen** (guessing gives
+50%). Only if that is high is the verdict on the data worth anything.
+
+**You're done when** you can say which model the classifier picks for A against B,
+and why you shouldn't believe its confident answer for A against C.
+
+📒 **Dossier §7:** which models these summaries can and can't tell apart.
+
+---
+
 ## After the session
 
 The lecturer will reveal the values that generated the cohort. Compare them with
 your fit.
 
-📒 **Dossier:** finish §7 (summaries, recovery, fit, identifiability, model check),
-the §5 update, and the prediction log.
+📒 **Dossier:** finish §7 (summaries, recovery, fit, identifiability, model check,
+model choice), the §5 update, and the prediction log.
 
 **Next week:** the model check says a mechanism is missing, and Session 3 gave
-several candidates. How do you choose between them?
+several candidates. You take P5's classifier to a real study, with five models.
