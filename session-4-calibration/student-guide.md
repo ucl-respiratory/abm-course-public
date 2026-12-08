@@ -202,8 +202,8 @@ and why you shouldn't believe its confident answer for A against C.
 
 ## After the session
 
-The lecturer will reveal the values that generated the cohort. Compare them with
-your fit.
+The lecturer reveals the values that generated the cohort straight after P4.
+Compare them with your fit.
 
 📒 **Dossier:** finish §7 (summaries, recovery, fit, identifiability, model check,
 model choice), the §5 update, and the prediction log.
