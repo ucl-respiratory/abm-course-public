@@ -2,9 +2,27 @@
 
 **Fitting a model to data, and what the fit can't tell you**
 
-Python. Open `workshop.ipynb` in this folder. The notebook has every task and all
-the code; this guide tells you what each part is for, what to aim for, and where to
-look if you're stuck. Formative, no marks. A PGTA is circulating.
+Python. The notebook, `workshop.ipynb`, has every task and all the code; this
+guide tells you what each part is for, what to aim for, and where to look if you're
+stuck. Formative, no marks. A PGTA is circulating.
+
+## Open the notebook
+
+**Option A — Google Colab (recommended, nothing to install).**
+[**Open `workshop.ipynb` in Colab**](https://colab.research.google.com/github/ucl-respiratory/abm-course-public/blob/main/session-4-calibration/workshop.ipynb).
+Then:
+
+1. **File → Save a copy in Drive.** Otherwise your notes are lost when you close the
+   tab.
+2. Run the first cell (**Shift + Enter**). It installs Mesa and fetches the course
+   files: about 30 seconds. If Colab warns that the notebook "was not authored by
+   Google", click **Run anyway**.
+
+Colab needs a Google account. If you don't have one or don't want one, work on a
+neighbour's screen.
+
+**Option B — your own Python.** Start Jupyter **in this folder**
+(`session-4-calibration/`) and open `workshop.ipynb`. The same first cell works.
 
 ## What we are doing, and why
 

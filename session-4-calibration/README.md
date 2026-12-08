@@ -2,6 +2,11 @@
 
 **ABM for Cancer · UCL Computational Cancer MSc · Session 4 of 5**
 
+**Start here:** [`student-guide.md`](student-guide.md) (what each practical is
+for). The practicals are in one notebook, `workshop.ipynb`:
+[**open it in Colab**](https://colab.research.google.com/github/ucl-respiratory/abm-course-public/blob/main/session-4-calibration/workshop.ipynb),
+nothing to install. Or start Jupyter **in this folder** and open it there.
+
 Python (Mesa 3.3.x), plus scikit-learn for P5. Same environment as Session 3
 (scikit-learn is already in the course environment and on Colab).
 
@@ -33,6 +38,12 @@ from each model, check its accuracy on runs it hasn't seen, then ask it about th
 data.
 
 ## Run the workshop
+
+**On Colab** (recommended): [open `workshop.ipynb` in Colab](https://colab.research.google.com/github/ucl-respiratory/abm-course-public/blob/main/session-4-calibration/workshop.ipynb), do
+**File → Save a copy in Drive**, then run the first cell. It installs Mesa and
+fetches the course files (about 30 seconds).
+
+**On your own Python**, from this folder:
 
 ```bash
 jupyter notebook workshop.ipynb
